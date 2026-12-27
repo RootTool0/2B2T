@@ -1,0 +1,8 @@
+const local var {
+    io = @add("bsc/io")
+};
+
+dot main() -> sout {
+    io::out("Hello, World!");
+    return 0;
+};
