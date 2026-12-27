@@ -1,9 +1,0 @@
-// --==:: N Language. ::==--
-// Module: N -> Tests -> E2E -> invalid_stray_visibility
-
-// The parser must report the stray visibility block and terminate.
-dot main() -> int {
-    return 0;
-};
-
-public {

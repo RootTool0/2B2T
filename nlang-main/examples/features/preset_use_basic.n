@@ -1,9 +1,0 @@
-// --==:: N Language. ::==--
-// Module: N -> Examples -> features -> preset_use_basic
-
-@preset("add");
-@use(io);
-
-dot main() -> sout {
-    return 0;
-};

@@ -1,9 +1,0 @@
-// --==:: N Language. ::==--
-// Module: N -> Examples -> features -> def
-
-// @def defines a value for the entire file.
-@def answer: int = 42;
-
-dot main() -> sout {
-    return answer;
-};

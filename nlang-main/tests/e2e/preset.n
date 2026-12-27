@@ -1,9 +1,0 @@
-// --==:: N Language. ::==--
-// Module: N -> Tests -> E2E -> preset
-
-// Exercise the add preset for file imports.
-@preset("add");
-
-dot main() -> sout {
-    return 0;
-};

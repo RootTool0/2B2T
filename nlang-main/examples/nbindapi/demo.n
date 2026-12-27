@@ -1,6 +1,0 @@
-// --==:: N Language. ::==--
-// Module: N -> Examples -> nbindapi -> demo
-
-dot main() -> sout {
-    return @twice(10) + double_it(11);
-};

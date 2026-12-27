@@ -1,7 +1,0 @@
-{
-  "feature": "test:tall_tree",
-  "placement": [{
-    "type": "block_predicate_filter",
-    "predicate": {"type": "would_survive", "state": "oak_sapling"}
-  }]
-}

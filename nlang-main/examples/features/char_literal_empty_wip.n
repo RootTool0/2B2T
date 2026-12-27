@@ -1,7 +1,0 @@
-// --==:: N Language. ::==--
-// Module: N -> Examples -> features -> char_literal_empty_wip
-
-dot main() -> int {
-    var c: char = '';
-    return c -> int;
-};
