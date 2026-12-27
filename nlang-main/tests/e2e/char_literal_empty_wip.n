@@ -1,0 +1,7 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> char_literal_empty_wip
+
+dot main() -> int {
+    var c: char = '';
+    return c -> int;
+};

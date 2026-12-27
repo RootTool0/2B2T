@@ -1,0 +1,449 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> bsc -> web
+
+// Experimental. Requires libcurl with the protocol features in use.
+
+form CurlWsFrame {
+    var age: int,
+    var flags: int,
+    var offset: i64,
+    var bytes_left: i64
+};
+
+form WsFrame {
+    var flags: u32,
+    var offset: i64,
+    var bytes_left: i64
+};
+
+@extern("curl") {
+    dot curl_easy_init() -> char*;
+    dot curl_easy_cleanup(handle: char*) -> void;
+    dot curl_easy_perform(handle: char*) -> int;
+    dot curl_easy_setopt(handle: char*, option: int, value: char*) -> int;
+    dot curl_easy_getinfo(handle: char*, option: int, value: char*) -> int;
+    dot curl_ws_send(handle: char*, data: char*, size: usize, sent: usize*, frame_size: i64, flags: u32) -> int;
+    dot curl_ws_recv(handle: char*, data: char*, size: usize, received: usize*, meta: CurlWsFrame**) -> int;
+};
+
+$target("linux")
+@extern("curl") {
+    dot curl_global_init(flags: i64) -> int;
+};
+
+$target("windows")
+@extern("curl") {
+    dot curl_global_init(flags: int) -> int;
+};
+
+@extern("curl") {
+    dot curl_global_cleanup() -> void;
+};
+
+@extern {
+    dot memcpy(dst: char*, src: char*, size: usize) -> char*;
+};
+
+const var curl_opt_protocols: int = 10318;
+const var curl_opt_url: int = 10002;
+const var curl_opt_timeout_ms: int = 155;
+const var curl_opt_ca_info: int = 10065;
+const var curl_opt_ssl_version: int = 32;
+const var curl_opt_http_version: int = 84;
+const var curl_opt_use_ssl: int = 119;
+const var curl_opt_ftp_ssl_auth: int = 129;
+const var curl_opt_post_fields: int = 10015;
+const var curl_opt_post_size: int = 60;
+const var curl_opt_write_function: int = 20011;
+const var curl_opt_write_data: int = 10001;
+const var curl_info_response: int = 2097154;
+const var curl_opt_connect_only: int = 141;
+const var curl_http3_only: int = 31;
+const var curl_use_ssl_all: int = 3;
+const var curl_ftp_auth_tls: int = 2;
+const var curl_tls_v1_2: int = 6;
+
+const var ws_text: u32 = 1;
+const var ws_binary: u32 = 2;
+const var ws_cont: u32 = 4;
+const var ws_close_frame: u32 = 8;
+const var ws_ping: u32 = 16;
+const var ws_pong: u32 = 64;
+
+form Buffer {
+    var data: char*,
+    var size: usize,
+    var capacity: usize
+};
+
+dot receive(data: char*, size: usize, count: usize, context: char*) -> usize {
+    // libcurl supplies size == 1 and count == payload bytes.
+    if (context == null || data == null || size != 1 || count <= 0) {
+        return 0;
+    };
+    var state: Buffer* = context -> Buffer*;
+    var offset: usize = state[0].size;
+    var length: usize = count;
+    if (state[0].data == null || offset < 0 || offset > state[0].capacity || length > state[0].capacity - offset) {
+        return 0;
+    };
+    var buffer: char* = state[0].data;
+    memcpy(buffer + offset, data, length);
+    state[0].size = offset + length;
+    return length;
+};
+
+$target("linux")
+@extern("curl") {
+    dot curl_easy_setopt(handle: char*, option: int, value: i64) -> int;
+};
+
+$target("windows")
+@extern("curl") {
+    dot curl_easy_setopt(handle: char*, option: int, value: int) -> int;
+};
+
+$target("linux")
+dot option(handle: char*, id: int, value: int) -> int {
+    return curl_easy_setopt(handle, id, value -> i64);
+};
+
+$target("windows")
+dot option(handle: char*, id: int, value: int) -> int {
+    return curl_easy_setopt(handle, id, value);
+};
+
+dot init() -> int {
+    return curl_global_init(3);
+};
+
+dot cleanup() {
+    curl_global_cleanup();
+};
+
+dot configure(handle: char*, url: char*, protocols: char*, timeout_ms: int, ca_file: char*) -> int {
+    var result: int = curl_easy_setopt(handle, curl_opt_protocols, protocols);
+    if (result == 0) {
+        result = curl_easy_setopt(handle, curl_opt_url, url);
+    };
+    if (result == 0) {
+        result = option(handle, curl_opt_timeout_ms, timeout_ms);
+    };
+    if (result == 0) {
+        result = option(handle, curl_opt_ssl_version, curl_tls_v1_2);
+    };
+    if (result == 0 && ca_file != null) {
+        result = curl_easy_setopt(handle, curl_opt_ca_info, ca_file);
+    };
+    return result;
+};
+
+$target("linux")
+dot response_code(handle: char*) -> int {
+    var response: i64 = 0;
+    curl_easy_getinfo(handle, curl_info_response, (&response) -> char*);
+    return response -> int;
+};
+
+$target("windows")
+dot response_code(handle: char*) -> int {
+    var response: int = 0;
+    curl_easy_getinfo(handle, curl_info_response, (&response) -> char*);
+    return response;
+};
+
+dot transfer(url: char*, protocols: char*, version: int, use_ssl: int, timeout_ms: int,
+    post: char*, post_size: int, output: char*, capacity: usize,
+    received: usize*, status: int*, ca_file: char*) -> int {
+    if (received == null || status == null) {
+        return -1;
+    };
+    received[0] = 0;
+    status[0] = 0;
+    if (url == null || (output == null && capacity != 0) || timeout_ms <= 0 || post_size < 0 ||
+        (post == null && post_size != 0)) {
+        return -1;
+    };
+    var handle: char* = curl_easy_init();
+    if (handle == null) {
+        return -2;
+    };
+    var buffer: Buffer;
+    buffer.data = output;
+    buffer.capacity = capacity;
+    var result: int = configure(handle, url, protocols, timeout_ms, ca_file);
+    if (result == 0 && version != 0) {
+        result = option(handle, curl_opt_http_version, version);
+    };
+    if (result == 0 && use_ssl != 0) {
+        result = option(handle, curl_opt_use_ssl, use_ssl);
+    };
+    if (result == 0 && use_ssl != 0) {
+        result = option(handle, curl_opt_ftp_ssl_auth, curl_ftp_auth_tls);
+    };
+    if (result == 0 && post != null) {
+        result = curl_easy_setopt(handle, curl_opt_post_fields, post);
+    };
+    if (result == 0 && post != null) {
+        result = option(handle, curl_opt_post_size, post_size);
+    };
+    if (result == 0) {
+        result = curl_easy_setopt(handle, curl_opt_write_function, receive -> char*);
+    };
+    if (result == 0) {
+        result = curl_easy_setopt(handle, curl_opt_write_data, (&buffer) -> char*);
+    };
+    if (result == 0) {
+        result = curl_easy_perform(handle);
+    };
+    status[0] = response_code(handle);
+    received[0] = buffer.size;
+    curl_easy_cleanup(handle);
+    return result;
+};
+
+dot http_get(url: char*, timeout_ms: int, output: char*, capacity: usize,
+    received: usize*, status: int*, ca_file: char* = null) -> int {
+    return transfer(url, "http,https", 0, 0, timeout_ms, null, 0, output, capacity, received, status, ca_file);
+};
+
+dot http_post(url: char*, body: char*, size: int, timeout_ms: int, output: char*, capacity: usize,
+    received: usize*, status: int*, ca_file: char* = null) -> int {
+    if (body == null) {
+        return -1;
+    };
+    return transfer(url, "http,https", 0, 0, timeout_ms, body, size, output, capacity, received, status, ca_file);
+};
+
+dot http3_get(url: char*, timeout_ms: int, output: char*, capacity: usize,
+    received: usize*, status: int*, ca_file: char* = null) -> int {
+    return transfer(url, "https", curl_http3_only, 0, timeout_ms, null, 0, output, capacity, received, status, ca_file);
+};
+
+dot ftp_get(url: char*, timeout_ms: int, output: char*, capacity: usize,
+    received: usize*, status: int*, ca_file: char* = null) -> int {
+    return transfer(url, "ftp,ftps", 0, 0, timeout_ms, null, 0, output, capacity, received, status, ca_file);
+};
+
+dot ftps_get(url: char*, timeout_ms: int, output: char*, capacity: usize,
+    received: usize*, status: int*, ca_file: char* = null) -> int {
+    return transfer(url, "ftp", 0, curl_use_ssl_all, timeout_ms, null, 0, output, capacity, received, status, ca_file);
+};
+
+dot ws_open(url: char*, timeout_ms: int, status: int*, ca_file: char* = null) -> char* {
+    if (status == null) {
+        return null -> string;
+    };
+    status[0] = -1;
+    if (url == null || timeout_ms <= 0) {
+        return null -> string;
+    };
+    var handle: char* = curl_easy_init();
+    if (handle == null) {
+        status[0] = -2;
+        return null -> string;
+    };
+    var result: int = configure(handle, url, "ws,wss", timeout_ms, ca_file);
+    if (result == 0) {
+        result = option(handle, curl_opt_connect_only, 2);
+    };
+    if (result == 0) {
+        result = curl_easy_perform(handle);
+    };
+    status[0] = result;
+    if (result == 0) {
+        return handle;
+    };
+    curl_easy_cleanup(handle);
+    return null -> string;
+};
+
+dot ws_send(handle: char*, data: char*, size: usize, sent: usize*, flags: u32) -> int {
+    if (handle == null || sent == null || (data == null && size != 0)) {
+        return -1;
+    };
+    return curl_ws_send(handle, data, size, sent, 0, flags);
+};
+
+dot ws_receive(handle: char*, data: char*, size: usize, received: usize*) -> int {
+    if (handle == null || data == null || received == null || size == 0) {
+        return -1;
+    };
+    var metadata: CurlWsFrame* = null;
+    return curl_ws_recv(handle, data, size, received, &metadata);
+};
+
+dot ws_receive_frame(handle: char*, data: char*, size: usize, received: usize*, frame: WsFrame*) -> int {
+    if (handle == null || data == null || received == null || size == 0 || frame == null) {
+        return -1;
+    };
+    var metadata: CurlWsFrame* = null;
+    var result: int = curl_ws_recv(handle, data, size, received, &metadata);
+    if (result == 0) {
+        frame[0].flags = metadata[0].flags -> u32;
+        frame[0].offset = metadata[0].offset;
+        frame[0].bytes_left = metadata[0].bytes_left;
+    };
+    return result;
+};
+
+dot ws_close(handle: char*) {
+    if (handle != null) {
+        curl_easy_cleanup(handle);
+    };
+};
+
+@export("web") {
+    init;
+    cleanup;
+    http_get;
+    http_post;
+    http3_get;
+    ftp_get;
+    ftps_get;
+    WsFrame;
+    ws_text;
+    ws_binary;
+    ws_cont;
+    ws_close_frame;
+    ws_ping;
+    ws_pong;
+    ws_open;
+    ws_send;
+    ws_receive;
+    ws_receive_frame;
+    ws_close;
+    udp_open;
+    udp_close;
+    udp_bind;
+    udp_send;
+    udp_receive;
+};
+
+form IPv4 {
+    var family: u16,
+    var port: u16,
+    var address: u32,
+    var padding: u64
+};
+
+@extern {
+    dot htons(port: u16) -> u16;
+    dot inet_addr(text: char*) -> u32;
+};
+
+$target("linux")
+@extern {
+    dot socket(domain: int, kind: int, protocol: int) -> int;
+    dot bind(handle: int, address: IPv4*, size: int) -> int;
+    dot sendto(handle: int, data: char*, size: usize, flags: int, address: IPv4*, address_size: int) -> i64;
+    dot recvfrom(handle: int, data: char*, size: usize, flags: int, address: char*, address_size: char*) -> i64;
+    dot close(handle: int) -> int;
+};
+
+$target("windows")
+@extern("ws2_32") {
+    dot WSAStartup(version: u16, data: u64*) -> int;
+    dot WSACleanup() -> int;
+    dot socket(domain: int, kind: int, protocol: int) -> isize;
+    dot bind(handle: isize, address: IPv4*, size: int) -> int;
+    dot sendto(handle: isize, data: char*, size: int, flags: int, address: IPv4*, address_size: int) -> int;
+    dot recvfrom(handle: isize, data: char*, size: int, flags: int, address: char*, address_size: char*) -> int;
+    dot closesocket(handle: isize) -> int;
+};
+
+$target("linux")
+dot udp_open() -> isize {
+    return socket(2, 2, 17) -> isize;
+};
+
+$target("windows")
+dot udp_open() -> isize {
+    var data: u64[64];
+    if (WSAStartup(514, &data[0]) != 0) {
+        return -1;
+    };
+    var handle: isize = socket(2, 2, 17);
+    if (handle == -1) {
+        WSACleanup();
+    };
+    return handle;
+};
+
+$target("linux")
+dot udp_close(handle: isize) -> int {
+    return close(handle -> int);
+};
+
+$target("windows")
+dot udp_close(handle: isize) -> int {
+    var result: int = closesocket(handle);
+    if (result == 0) {
+        WSACleanup();
+    };
+    return result;
+};
+
+$target("linux")
+dot bind_native(handle: isize, address: IPv4*) -> int {
+    return bind(handle -> int, address, 16);
+};
+
+$target("windows")
+dot bind_native(handle: isize, address: IPv4*) -> int {
+    return bind(handle, address, 16);
+};
+
+$target("linux")
+dot send_native(handle: isize, data: char*, size: int, address: IPv4*) -> int {
+    return sendto(handle -> int, data, size -> usize, 0, address, 16) -> int;
+};
+
+$target("windows")
+dot send_native(handle: isize, data: char*, size: int, address: IPv4*) -> int {
+    return sendto(handle, data, size, 0, address, 16);
+};
+
+$target("linux")
+dot udp_receive(handle: isize, data: char*, capacity: int) -> int {
+    if (data == null || capacity <= 0) {
+        return -1;
+    };
+    return recvfrom(handle -> int, data, capacity -> usize, 0, null, null) -> int;
+};
+
+$target("windows")
+dot udp_receive(handle: isize, data: char*, capacity: int) -> int {
+    if (data == null || capacity <= 0) {
+        return -1;
+    };
+    return recvfrom(handle, data, capacity, 0, null, null);
+};
+
+dot udp_bind(handle: isize, ip: char*, port: int) -> int {
+    if (ip == null || port < 0 || port > 65535) {
+        return -1;
+    };
+    var address: IPv4;
+    address.family = 2;
+    address.port = htons(port -> u16);
+    address.address = inet_addr(ip);
+    if (address.address == 4294967295) {
+        return -1;
+    };
+    return bind_native(handle, &address);
+};
+
+dot udp_send(handle: isize, ip: char*, port: int, data: char*, size: int) -> int {
+    if (ip == null || port < 1 || port > 65535 || data == null || size < 0 || size > 65507) {
+        return -1;
+    };
+    var address: IPv4;
+    address.family = 2;
+    address.port = htons(port -> u16);
+    address.address = inet_addr(ip);
+    if (address.address == 4294967295) {
+        return -1;
+    };
+    return send_native(handle, data, size, &address);
+};

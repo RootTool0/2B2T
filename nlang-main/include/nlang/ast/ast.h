@@ -1,0 +1,257 @@
+// --==:: N Language. ::==--
+// Module: N -> Compiler -> Core -> AST
+
+#pragma once
+
+#include "nlang/common/source.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace nlang {
+
+struct Expr;
+struct TypeNode;
+struct Stmt;
+struct Decl;
+
+using ExprPtr = std::unique_ptr<Expr>;
+using TypePtr = std::unique_ptr<TypeNode>;
+using StmtPtr = std::unique_ptr<Stmt>;
+using DeclPtr = std::unique_ptr<Decl>;
+
+// `$Name(args)` attached to the following expression or declaration.
+struct Decorator {
+    SourceSpan span;
+    std::string name;
+    // `$command.name = value`: the overridden variable.
+    std::string field;
+    std::vector<ExprPtr> args;
+};
+
+enum class ExprKind {
+    IntLiteral,
+    FloatLiteral,
+    StringLiteral,
+    Argumentation,
+    CharLiteral,
+    BoolLiteral,
+    Name,
+    Unary,
+    Binary,
+    Assign,
+    Conditional,
+    Call,
+    Member,
+    Index,
+    Postfix,
+    InitList,
+    Instance,
+    BlockExpr,
+    Lambda,
+    CompilerCall,
+    NamedArg,
+};
+
+struct Expr {
+    ExprKind kind = ExprKind::Name;
+    SourceSpan span;
+
+    // Literal text, identifier spelling or operator spelling.
+    std::string text;
+    unsigned integerWidth = 32; // Preserve the source width when folding integer expressions.
+    // Qualified name parts (io::out -> {"io", "out"}).
+    std::vector<std::string> path;
+    std::vector<TypePtr> typeArgs; // Explicit arguments on a generic callable name.
+    TypePtr targetType;            // Complete type on the right-hand side of a cast.
+
+    std::vector<ExprPtr> args;
+    ExprPtr lhs;
+    ExprPtr rhs;
+    ExprPtr third;
+    std::vector<StmtPtr> stmts; // BlockExpr and Lambda
+
+    // true for postfix ++/-- and for the critical @! compiler call.
+    bool flag = false;
+
+    std::vector<Decorator> decorators;
+};
+
+enum class AstTypeKind {
+    Named,
+    Pointer,
+    Reference,
+    Array,
+    Slice,
+    Bracket,
+    Union,
+};
+
+struct TypeNode {
+    AstTypeKind kind = AstTypeKind::Named;
+    SourceSpan span;
+
+    std::vector<std::string> name;
+    std::vector<TypePtr> typeArgs;
+    TypePtr element;
+    ExprPtr size;
+
+    // Union members: {name: type | name: type}.
+    std::vector<std::pair<std::string, TypePtr>> fields;
+
+    // Trailing ~ ("auto~").
+    bool strong = false;
+
+    // Variadic parameter limit (..256), -1 when absent.
+    int variadicLimit = -1;
+};
+
+struct VarItem {
+    SourceSpan span;
+    std::vector<std::string> names; // var [a, b]: int
+    TypePtr type;
+    ExprPtr init;
+};
+
+struct Param {
+    SourceSpan span;
+    std::string name;
+    TypePtr type;
+    ExprPtr defaultValue;
+    ExprPtr count; // el[n] in a parameter list
+    bool save = false;
+    bool isThis = false;
+};
+
+struct NamedReturn {
+    std::string name;
+    TypePtr type;
+};
+
+struct ReturnClause {
+    SourceSpan span;
+    std::string name;
+    std::vector<TypePtr> types;
+    std::vector<NamedReturn> named; // `-> {a: T | b: U}: uobj`
+};
+
+struct FunctionVariant {
+    SourceSpan span;
+    std::vector<Param> params;
+    std::optional<ReturnClause> ret;
+    std::vector<StmtPtr> body;
+    // True when `{ ... }` was written, even if it is empty (`{}`).
+    bool hasBody = false;
+
+    // Contracts: `#? (cond)` guards the body, `# { ... }` is the default body
+    // used when the guard fails.
+    ExprPtr contractCond;
+    std::vector<StmtPtr> defaultBody;
+
+    std::vector<Decorator> decorators;
+};
+
+enum class StmtKind {
+    Expr,
+    Var,
+    Return,
+    If,
+    Match,
+    While,
+    ForRange,
+    ForC,
+    Break,
+    Continue,
+    Block,
+    Empty,
+};
+
+struct MatchArm {
+    SourceSpan span;
+    ExprPtr cond; // Null for the wildcard arm.
+    std::vector<StmtPtr> body;
+};
+
+struct Stmt {
+    StmtKind kind = StmtKind::Empty;
+    SourceSpan span;
+
+    ExprPtr expr;
+    ExprPtr cond;
+    ExprPtr step;
+    ExprPtr rangeStart;
+    ExprPtr rangeEnd;
+
+    DeclPtr decl;
+    std::vector<StmtPtr> body;
+    std::vector<StmtPtr> elseBody;
+    std::vector<MatchArm> matchArms;
+    std::string matchVar;
+
+    std::string rangeStartOp; // Optional predicate on the initial bound.
+    std::string rangeOp;      // "<", "<=", ">", ">="
+    std::string rangeVar;
+
+    // Initializer of a C-style for loop (var declaration or expression).
+    StmtPtr init;
+};
+
+enum class DeclKind {
+    Var,
+    VarBlock,
+    Function,
+    Oper,
+    Class,
+    Object,
+    Form,
+    Namespace,
+    CompilerCall,
+    Extern,
+};
+
+struct Decl {
+    DeclKind kind = DeclKind::Var;
+    SourceSpan span;
+
+    std::string name;
+    std::string baseName;
+    std::vector<std::string> templateParams;
+    std::vector<Decorator> decorators;
+    std::string visibility;              // "private", "public" or empty
+    std::vector<std::string> attributes; // stable, unstable, inline, const, local, static
+
+    TypePtr type;
+    ExprPtr typeExpression;
+    ExprPtr init;
+    std::vector<VarItem> vars;
+
+    std::vector<FunctionVariant> variants;
+    std::vector<DeclPtr> members;
+    std::vector<StmtPtr> stmts; // @use { ... } bodies
+
+    std::vector<ExprPtr> args;
+    ExprPtr value;
+    std::string signature;
+    std::string operSymbol;
+    std::string library;      // @extern("library") linker name
+    std::string externalName; // Linker name of a namespaced @extern function.
+    std::string origin;       // Source file of an imported declaration.
+    bool modulePrivate = false;
+    bool critical = false;
+};
+
+struct Module {
+    std::vector<DeclPtr> decls;
+};
+
+const char* exprKindName(ExprKind kind);
+const char* typeKindName(AstTypeKind kind);
+const char* stmtKindName(StmtKind kind);
+const char* declKindName(DeclKind kind);
+
+std::string dumpModule(const Module& module, const SourceManager& sources, SourceId source);
+
+} // namespace nlang

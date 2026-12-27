@@ -1,0 +1,13 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> n -> ops
+
+@def CAST_FALLBACK: auto = err;
+
+// The compiler implements both casts and calls CAST_FALLBACK on a failed checked cast.
+oper (value: auto) -> (target: auto) {
+    return value;
+};
+
+oper (value: auto) ?-> (target: auto) {
+    return value;
+};

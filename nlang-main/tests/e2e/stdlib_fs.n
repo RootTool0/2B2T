@@ -1,0 +1,45 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> stdlib_fs
+
+const local var {
+    base = @add("bsc/all")
+};
+
+dot main() -> sout {
+    var path: char* = "e2e_stdlib_fs.tmp";
+    var output: char* = base::fs::open(path, "wb");
+    if (output == null) {
+        return 1;
+    };
+    var written: int = base::fs::write_text(output, "Neru\n");
+    var flushed: int = base::fs::flush(output);
+    var closed: int = base::fs::close(output);
+    if (written < 0 || flushed != 0 || closed != 0) {
+        return 2;
+    };
+
+    var input: char* = base::fs::open(path, "rb");
+    if (input == null) {
+        return 3;
+    };
+    var buffer: char[16];
+    if (base::fs::read_line(&buffer[0], 1, input) != null) { return 7; };
+    if (base::fs::read(&buffer[0], -1, 1, input) != 0) { return 8; };
+    var line: char* = base::fs::read_line(&buffer[0], 16, input);
+    var before_eof: int = base::fs::at_end(input);
+    var last: char* = base::fs::read_line(&buffer[0], 16, input);
+    var after_eof: int = base::fs::at_end(input);
+    var failed: int = base::fs::has_error(input);
+    closed = base::fs::close(input);
+    var removed: int = base::fs::remove_file(path);
+    if (line == null || last != null) {
+        return 4;
+    };
+    if (before_eof != 0 || after_eof != 1 || failed != 0) {
+        return 5;
+    };
+    if (closed != 0 || removed != 0) {
+        return 6;
+    };
+    return 0;
+};

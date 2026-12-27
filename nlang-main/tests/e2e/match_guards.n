@@ -1,0 +1,46 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> match_guards
+
+var reads: int = 0;
+
+dot subject(value: char) -> char {
+    reads += 1;
+    return value;
+};
+
+dot classify(value: char) -> int {
+    match subject(value) as s {
+        (s == 's') return 10;
+        (s == 'x' | s == 'l') {
+            return 20;
+        };
+        (_) return 30;
+    };
+};
+
+dot main() -> sout {
+    if (classify('s') != 10 || classify('l') != 20 || classify('z') != 30) {
+        return 1;
+    };
+    if (reads != 3) {
+        return 2;
+    };
+
+    var s: int = 9;
+    var sum: int = 0;
+    for (0...4 as i) {
+        match i as s {
+            (s == 1) continue;
+            (s == 2) break;
+            (_) sum += s + 1;
+        };
+    };
+    if (sum != 1 || s != 9) {
+        return 3;
+    };
+
+    match s as bound {
+        (bound == 0) return 4;
+    };
+    return 0;
+};

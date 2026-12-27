@@ -1,0 +1,8 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> err_margs
+
+// Error [4:01:01] occurs because mylist and 256 variadic arguments exceed the 256-slot limit.
+dot setlist(mylist: auto*, el[n]: auto ..256) -> mylist: auto* {
+    mylist = el;
+    return mylist;
+};

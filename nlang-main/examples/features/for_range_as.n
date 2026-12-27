@@ -1,0 +1,14 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> features -> for_range_as
+
+dot main() -> sout {
+    var sum: int = 0;
+    for (0...<5 as i) {
+        sum = sum + i;
+    };
+
+    if (sum != 10) {
+        return 1;
+    };
+    return 0;
+};

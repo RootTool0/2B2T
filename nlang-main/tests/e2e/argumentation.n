@@ -1,0 +1,14 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> argumentation
+
+@add("bsc/io");
+
+dot main() -> sout {
+    var x = (this);
+    var y: int = (2 + 3) * 4;
+    if (y.this != 20) {
+        return 1;
+    };
+    io::out(x.this);
+    return 0;
+};

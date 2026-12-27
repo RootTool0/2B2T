@@ -1,0 +1,14 @@
+// --==:: N Language. ::==--
+// Module: N -> Benchmarks -> hash -> kernel -> N
+
+dot kernel(seed_in: i64) -> i64 {
+    var seed: i64 = seed_in;
+    var i: int = 0;
+    var sum: u32 = 2166136261;
+    while (i < 15000000) {
+        seed = next(seed);
+        sum = (sum ^ ((seed & 255) -> u32)) * 16777619;
+        i += 1;
+    };
+    return sum -> i64;
+};

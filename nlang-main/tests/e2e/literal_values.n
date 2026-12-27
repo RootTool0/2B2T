@@ -1,0 +1,24 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> literal_values
+
+var global: int = 0o12 + 0B1010 + 1_000;
+
+dot saved(n: save int = 0x2_A) -> int { return n; };
+
+dot main() -> sout {
+    if (global != 1020 || 010 + 1 != 11 || saved() != 42) { return 1; };
+    if (0x1_F + 0o1_0 + 0b1_1 != 42 || 1_2.5 + 1.5 != 14.0) { return 2; };
+    var wide: i64 = 4_294_967_296;
+    var low: i64 = -9223372036854775808;
+    var high: u64 = 18446744073709551615;
+    if ((wide >> 32) != 1 || low >= 0 || (high & 255) != 255) { return 3; };
+    if (low != (0x8000_0000_0000_0000 -> i64) || high + (1 -> u64) != 0) { return 4; };
+
+    var text = "A\0B";
+    if (len(text) != 1 || text[2] != 'B' || text[3] != 0 || len("\x4142") != 3) { return 5; };
+    var unicode = "\u{42F}\u{1F600}\x41\"";
+    if (len(unicode) != 8 || unicode[0] != '\u{42F}' || unicode[6] != 'A' || unicode[7] != '"') { return 6; };
+    if (0x_2A != 42 || 1_.5 != 1.5 || '\xf' != 15) { return 7; };
+    var null = 7;
+    return null - 7;
+};

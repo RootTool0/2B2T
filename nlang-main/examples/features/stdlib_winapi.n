@@ -1,0 +1,14 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> features -> stdlib_winapi
+
+const local var {
+    winapi = @add("bsc/winapi.n")
+};
+
+dot main() -> sout {
+    var p: int = winapi::pid();
+    if (p >= 0) {
+        return 0;
+    };
+    return 1;
+};

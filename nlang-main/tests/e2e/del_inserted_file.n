@@ -1,0 +1,10 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> del_inserted_file
+
+// @!del removes the imported file and its declarations.
+@add("bsc/io");
+@!del("bsc/io");
+
+dot main() -> sout {
+    return 0;
+};

@@ -1,0 +1,34 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> N1 string buffers
+
+@add("bsc/mem");
+@add("bsc/str");
+
+dot main() -> sout {
+    if (mem::alloc(0) != null || mem::zalloc(-1) != null) { return 1; };
+    var bytes: char* = mem::zalloc(4);
+    if (bytes == null) { return 2; };
+    var ok = bytes[0] == 0 && bytes[3] == 0;
+    if (mem::fill(bytes, 42, -1) != null || bytes[0] != 0) { ok = false; };
+    mem::release(bytes);
+    if (!ok) { return 3; };
+    var prefix: char* = 'n' * 3;
+    if (prefix == null) { return 4; };
+    var suffix: char* = 2 * 'a';
+    if (suffix == null) { kill(prefix); return 5; };
+    var text: char* = prefix + suffix;
+    kill(prefix);
+    kill(suffix);
+    if (text == null) { return 6; };
+    ok = str::eq(text, "nnnaa") == 1;
+    kill(text);
+    if (!ok) { return 7; };
+    var none: char* = 'a' * (-1);
+    if (none != null) { return 8; };
+    var empty: char* = 0 * 'x';
+    if (empty == null) { return 9; };
+    ok = len(empty) == 0;
+    kill(empty);
+    if (!ok) { return 10; };
+    return 0;
+};
