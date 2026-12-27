@@ -1,0 +1,2 @@
+facile 0.1.0 (targeting Minecraft 26.3 / protocol 777)
+ticks=5 jobs=125 snapshots=5

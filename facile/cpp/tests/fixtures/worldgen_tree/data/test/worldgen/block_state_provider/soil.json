@@ -1,0 +1,7 @@
+{
+  "type": "rule_based",
+  "rules": [{
+    "if_true": {"type": "not", "predicate": {"type": "matching_block_tag", "tag": "test:keep"}},
+    "then": {"id": "gravel"}
+  }]
+}
