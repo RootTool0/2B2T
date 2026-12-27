@@ -1,0 +1,246 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> bsc -> dim
+
+// Views borrow their buffers. Shape and coordinate arrays have rank elements.
+form Space {
+    var extents: int*,
+    var rank: int
+};
+
+form Vector {
+    var data: f64*,
+    var size: int
+};
+
+form Matrix {
+    var data: f64*,
+    var rows: int,
+    var columns: int,
+    var capacity: int
+};
+
+form Tensor {
+    var data: f64*,
+    var shape: Space,
+    var capacity: int
+};
+
+dot space(extents: int*, rank: int) -> Space {
+    var result: Space;
+    result.extents = extents;
+    result.rank = rank;
+    return result;
+};
+
+dot vector(data: f64*, size: int) -> Vector {
+    var result: Vector;
+    result.data = data;
+    result.size = size;
+    return result;
+};
+
+dot matrix(data: f64*, rows: int, columns: int, capacity: int) -> Matrix {
+    var result: Matrix;
+    result.data = data;
+    result.rows = rows;
+    result.columns = columns;
+    result.capacity = capacity;
+    return result;
+};
+
+dot tensor(data: f64*, shape: Space, capacity: int) -> Tensor {
+    var result: Tensor;
+    result.data = data;
+    result.shape = shape;
+    result.capacity = capacity;
+    return result;
+};
+
+// Rank zero denotes a scalar. Negative extents invalidate even empty shapes.
+dot space_size(shape: Space) -> int {
+    var rank: int = shape.rank;
+    if (rank < 0) {
+        return -1;
+    };
+    if (rank == 0) {
+        return 1;
+    };
+    var extents: int* = shape.extents;
+    if (extents == null) {
+        return -1;
+    };
+
+    var empty: bool = false;
+    for (0...rank as axis) {
+        if (extents[axis] < 0) {
+            return -1;
+        };
+        if (extents[axis] == 0) {
+            empty = true;
+        };
+    };
+    if (empty) {
+        return 0;
+    };
+
+    var size: int = 1;
+    for (0...rank as axis) {
+        var extent: int = extents[axis];
+        if (size > 2147483647 / extent) {
+            return -1;
+        };
+        size *= extent;
+    };
+    return size;
+};
+
+// The caller has already checked that the shape has a positive size.
+dot row_major_index(shape: Space, coordinates: int*) -> int {
+    var rank: int = shape.rank;
+    if (rank == 0) {
+        return 0;
+    };
+    if (coordinates == null) {
+        return -1;
+    };
+    var extents: int* = shape.extents;
+    var offset: int = 0;
+    for (0...rank as axis) {
+        var coordinate: int = coordinates[axis];
+        var extent: int = extents[axis];
+        if (coordinate < 0 || coordinate >= extent) {
+            return -1;
+        };
+        offset = offset * extent + coordinate;
+    };
+    return offset;
+};
+
+dot space_index(shape: Space, coordinates: int*) -> int {
+    if (space_size(shape) <= 0) {
+        return -1;
+    };
+    return row_major_index(shape, coordinates);
+};
+
+dot vector_at(view: Vector, index: int) -> f64* {
+    var data: f64* = view.data;
+    if (data == null || index < 0 || index >= view.size) {
+        return null;
+    };
+    return &data[index];
+};
+
+dot matrix_size(view: Matrix) -> int {
+    var rows: int = view.rows;
+    var columns: int = view.columns;
+    if (rows < 0 || columns < 0 || view.capacity < 0) {
+        return -1;
+    };
+    if (rows == 0 || columns == 0) {
+        return 0;
+    };
+    if (view.data == null || rows > view.capacity / columns) {
+        return -1;
+    };
+    return rows * columns;
+};
+
+dot matrix_at(view: Matrix, row: int, column: int) -> f64* {
+    if (matrix_size(view) <= 0) {
+        return null;
+    };
+    if (row < 0 || row >= view.rows || column < 0 || column >= view.columns) {
+        return null;
+    };
+    var data: f64* = view.data;
+    return &data[row * view.columns + column];
+};
+
+dot tensor_at(view: Tensor, coordinates: int*) -> f64* {
+    var size: int = space_size(view.shape);
+    var data: f64* = view.data;
+    if (data == null || size <= 0 || size > view.capacity) {
+        return null;
+    };
+    var offset: int = row_major_index(view.shape, coordinates);
+    if (offset < 0) {
+        return null;
+    };
+    return &data[offset];
+};
+
+dot vector_dot(a: Vector, b: Vector, result: f64*) -> int {
+    var size: int = a.size;
+    if (result == null || size < 0 || b.size != size) {
+        return 0;
+    };
+    var left: f64* = a.data;
+    var right: f64* = b.data;
+    if (size > 0 && (left == null || right == null)) {
+        return 0;
+    };
+    var sum: f64 = 0.0;
+    for (0...size as index) {
+        var x: f64 = left[index];
+        var y: f64 = right[index];
+        sum += x * y;
+    };
+    result[0] = sum;
+    return 1;
+};
+
+// The result buffer must be disjoint from both input buffers.
+dot matrix_multiply(a: Matrix, b: Matrix, result: Matrix) -> int {
+    var inner_size: int = a.columns;
+    var rows: int = a.rows;
+    var columns: int = b.columns;
+    if (inner_size != b.rows || result.rows != rows || result.columns != columns) {
+        return 0;
+    };
+    if (matrix_size(a) < 0 || matrix_size(b) < 0) {
+        return 0;
+    };
+    var result_size: int = matrix_size(result);
+    if (result_size < 0) {
+        return 0;
+    };
+    if (result_size == 0) {
+        return 1;
+    };
+
+    var left: f64* = a.data;
+    var right: f64* = b.data;
+    var output: f64* = result.data;
+    for (0...rows as row) {
+        for (0...columns as column) {
+            var sum: f64 = 0.0;
+            for (0...inner_size as index) {
+                var x: f64 = left[row * inner_size + index];
+                var y: f64 = right[index * columns + column];
+                sum += x * y;
+            };
+            output[row * columns + column] = sum;
+        };
+    };
+    return 1;
+};
+
+@export("dim") {
+    Space;
+    Vector;
+    Matrix;
+    Tensor;
+    space;
+    vector;
+    matrix;
+    tensor;
+    space_size;
+    space_index;
+    vector_at;
+    matrix_size;
+    matrix_at;
+    tensor_at;
+    vector_dot;
+    matrix_multiply;
+};

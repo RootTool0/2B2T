@@ -1,0 +1,157 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> bsc -> mem
+
+@extern {
+    dot malloc(size: usize) -> char*;
+    dot free(ptr: char*) -> void;
+    dot memset(ptr: char*, value: int, size: usize) -> char*;
+    dot memcpy(dst: char*, src: char*, size: usize) -> char*;
+    dot memmove(dst: char*, src: char*, size: usize) -> char*;
+    dot memcmp(a: char*, b: char*, size: usize) -> int;
+};
+
+dot alloc(size: int) -> char* {
+    if (size <= 0) {
+        return null;
+    };
+    return malloc(size);
+};
+
+dot zalloc(size: int) -> char* {
+    var ptr: char* = alloc(size);
+    if (ptr != null) {
+        memset(ptr, 0, size);
+    };
+    return ptr;
+};
+
+dot release(ptr: char*) -> void {
+    free(ptr);
+};
+
+dot fill(ptr: char*, value: int, size: int) -> char* {
+    if (size < 0 || ptr == null) {
+        return null;
+    };
+    return memset(ptr, value, size);
+};
+
+dot copy(dst: char*, src: char*, size: int) -> char* {
+    if (size < 0 || dst == null || src == null) {
+        return null;
+    };
+    return memcpy(dst, src, size);
+};
+
+dot move(dst: char*, src: char*, size: int) -> char* {
+    if (size < 0 || dst == null || src == null) {
+        return null;
+    };
+    return memmove(dst, src, size);
+};
+
+dot cmp(a: char*, b: char*, size: int) -> int {
+    if (size <= 0) {
+        return 0;
+    };
+    return memcmp(a, b, size);
+};
+
+// Raw allocation with an explicit byte count.
+dot allocated(size: int) -> char* {
+    return alloc(size);
+};
+
+dot freed(ptr: char*) -> void {
+    free(ptr);
+};
+
+template<T> class allocated {
+    var storage: T*;
+    var initialized: bool;
+
+    dot init(value: T) {
+        if (this.initialized) {
+            return;
+        };
+        var block: char* = malloc(sizeof(T));
+        if (block == null) {
+            return;
+        };
+        var typed: T* = block -> T*;
+        typed[0] = value;
+        this.storage = typed;
+        this.initialized = true;
+    };
+
+    dot is_initialized() -> bool {
+        return this.initialized;
+    };
+
+    dot get() -> T* {
+        if (!this.initialized) {
+            return null;
+        };
+        return this.storage;
+    };
+
+    dot release() -> int {
+        if (!this.initialized) {
+            return 0;
+        };
+        var block: char* = this.storage -> char*;
+        free(block);
+        this.storage = null -> T*;
+        this.initialized = false;
+        return 1;
+    };
+};
+
+template<T> class UNallocated {
+    var storage: T*;
+
+    dot is_allocated() -> bool {
+        return this.storage != null;
+    };
+
+    dot allocate(value: T) -> bool {
+        if (this.storage != null) {
+            return false;
+        };
+        var block: char* = malloc(sizeof(T));
+        if (block == null) {
+            return false;
+        };
+        var typed: T* = block -> T*;
+        typed[0] = value;
+        this.storage = typed;
+        return true;
+    };
+
+    dot get() -> T* {
+        return this.storage;
+    };
+
+    dot release() -> int {
+        if (this.storage == null) {
+            return 0;
+        };
+        var block: char* = this.storage -> char*;
+        free(block);
+        this.storage = null -> T*;
+        return 1;
+    };
+};
+
+@export("mem") {
+    alloc;
+    zalloc;
+    release;
+    fill;
+    copy;
+    move;
+    cmp;
+    allocated;
+    UNallocated;
+    freed;
+};

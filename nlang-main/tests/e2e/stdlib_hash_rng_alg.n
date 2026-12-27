@@ -1,0 +1,65 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> stdlib_hash_rng_alg
+
+@add("bsc/hash");
+@add("bsc/rng");
+@add("bsc/alg");
+
+dot main() -> sout {
+    var high: u32 = 0x80000000;
+    if (rng::xorshift32(&high) != 0x80084000) { return 30; };
+    var data: u8[9] = [49, 50, 51, 52, 53, 54, 55, 56, 57];
+    if (hash::crc32(&data[0], 9) != 3421780262) {
+        return 1;
+    };
+    if (hash::adler32(&data[0], 9) != 152961502) {
+        return 2;
+    };
+    if (hash::fnv1a32(&data[0], 9) != 3146166556) {
+        return 3;
+    };
+    var byte: u8[1] = [255];
+    if (hash::fnv1a32(&byte[0], 1) != 2047574606) {
+        return 4;
+    };
+    var expect: u64 = (114644793 -> u64) << 32 | (600231420 -> u64);
+    if (hash::fnv1a64(&data[0], 9) != expect) {
+        return 5;
+    };
+    var seed: u32 = 1;
+    if (rng::xorshift32(&seed) != 270369 || rng::xorshift32(&seed) != 67634689) {
+        return 6;
+    };
+    seed = 1;
+    if (rng::lcg32(&seed) != 1015568748) {
+        return 7;
+    };
+    var wide: u64 = 0;
+    expect = (3793791033 -> u64) << 32 | (2065550767 -> u64);
+    if (rng::splitmix64(&wide) != expect) {
+        return 8;
+    };
+    var sample: f64 = rng::unit_f64(&seed);
+    if (sample < 0.0 || sample >= 1.0 || rng::bounded(&seed, 1) != 0) {
+        return 9;
+    };
+    var values: int[7] = [5, 1, 3, -3, 3, 4, 0];
+    alg::heap_sort(&values[0], 7);
+    if (values[0] != -3 || values[6] != 5 || alg::lower_bound(&values[0], 7, 3) != 3) {
+        return 10;
+    };
+    if (alg::binary_search(&values[0], 7, 2) != -1 || alg::unique_sorted(&values[0], 7) != 6) {
+        return 11;
+    };
+    alg::reverse(&values[0], 6);
+    alg::shuffle(&values[0], 6, &seed);
+    alg::insertion_sort(&values[0], 6);
+    if (values[0] != -3 || values[1] != 0 || values[2] != 1 || values[3] != 3 || values[4] != 4 || values[5] != 5) {
+        return 12;
+    };
+    var pi: f64 = alg::monte_carlo_pi(&seed, 10000);
+    if (pi < 3.0 || pi > 3.3) {
+        return 13;
+    };
+    return 0;
+};

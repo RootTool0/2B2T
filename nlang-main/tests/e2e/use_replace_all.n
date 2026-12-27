@@ -1,0 +1,10 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> use_replace_all
+
+// @!use replaces the previous context selection.
+@use(io);
+@!use(math);
+
+dot main() -> sout {
+    return 0;
+};

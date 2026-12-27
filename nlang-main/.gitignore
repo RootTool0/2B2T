@@ -1,0 +1,25 @@
+# JetBrains Rider IDE
+.idea
+
+# Playground
+.playground
+
+# Build output
+build/
+out/
+*.obj
+*.o
+*.exe
+*.pdb
+*.ilk
+CMakeUserPresets.json
+
+# be quiet. 
+.secretForRootTool0
+.humanize
+
+# Maybe archives?
+.releases
+
+# Standalone SDL bindings repository
+sdl-for-n

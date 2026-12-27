@@ -1,0 +1,11 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> void_return
+
+dot f() -> void {
+    return;
+};
+
+dot main() -> sout {
+    f();
+    return 0;
+};

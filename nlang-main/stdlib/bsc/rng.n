@@ -1,0 +1,58 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> bsc -> rng
+
+// Explicit caller-owned state keeps streams reproducible and independent.
+dot xorshift32(state: u32*) -> u32 {
+    var x: u32 = state[0];
+    if (x == 0) {
+        x = 2463534242;
+    };
+    x ^= x << 13;
+    x ^= (x >> 17) & 32767;
+    x ^= x << 5;
+    state[0] = x;
+    return x;
+};
+
+dot lcg32(state: u32*) -> u32 {
+    var result: u32 = state[0] * 1664525 + 1013904223;
+    state[0] = result;
+    return result;
+};
+
+dot splitmix64(state: u64*) -> u64 {
+    var increment: u64 = (2654435769 -> u64) << 32 | (2135587861 -> u64);
+    var mul1: u64 = (3210233709 -> u64) << 32 | (484763065 -> u64);
+    var mul2: u64 = (2496678331 -> u64) << 32 | (321982955 -> u64);
+    var z: u64 = state[0] + increment;
+    state[0] = z;
+    z = (z ^ ((z >> 30) & (((1 -> u64) << 34) - 1))) * mul1;
+    z = (z ^ ((z >> 27) & (((1 -> u64) << 37) - 1))) * mul2;
+    return z ^ ((z >> 31) & (((1 -> u64) << 33) - 1));
+};
+
+dot bounded(state: u32*, limit: int) -> int {
+    if (limit <= 0) {
+        return -1;
+    };
+    // The LCG visits all 2^32 states. Reject the incomplete bucket.
+    var cutoff: i64 = ((1 -> i64) << 32) - (((1 -> i64) << 32) % (limit -> i64));
+    var sample: i64 = lcg32(state) -> i64;
+    while (sample >= cutoff) {
+        sample = lcg32(state) -> i64;
+    };
+    return (sample % (limit -> i64)) -> int;
+};
+
+dot unit_f64(state: u32*) -> f64 {
+    var sample: i64 = xorshift32(state) -> i64;
+    return (sample -> f64) / 4294967296.0;
+};
+
+@export("rng") {
+    xorshift32;
+    lcg32;
+    splitmix64;
+    bounded;
+    unit_f64;
+};

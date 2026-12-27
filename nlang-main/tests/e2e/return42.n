@@ -1,0 +1,9 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> return42
+
+// Exercise the core language without importing the standard library.
+dot main() -> sout {
+    var x: int = 40;
+    var y: int = 2;
+    return x + y;
+};

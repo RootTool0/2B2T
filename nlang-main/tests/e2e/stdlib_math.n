@@ -1,0 +1,43 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> stdlib_math
+
+const local var {
+    numeric = @add("bsc/math.n")
+};
+
+dot main() -> sout {
+    if (numeric::abs(0 - 5) != 5) {
+        return 1;
+    };
+    if (numeric::max(2, 9) != 9) {
+        return 2;
+    };
+    if (numeric::min(2, 9) != 2) {
+        return 3;
+    };
+    if (numeric::gcd(12, 18) != 6) {
+        return 4;
+    };
+    if (numeric::lcm(12, 18) != 36 || numeric::is_odd(2) != 0 || numeric::is_odd(-7) != 1) {
+        return 5;
+    };
+    if (numeric::mod_floor(-9, 4) != 3 || numeric::mod_floor(8, 4) != 0 || numeric::mod_floor(1, 0) != 0) {
+        return 6;
+    };
+    if (!(numeric::abs_f64(-2.5) == 2.5)) {
+        return 7;
+    };
+    if (!(numeric::min_f64(1.5, -2.0) == -2.0) || !(numeric::max_f64(-2.0, 1.5) == 1.5)) {
+        return 8;
+    };
+    if (!(numeric::clamp_f64(-1.0, 0.0, 1.0) == 0.0) || !(numeric::clamp_f64(0.5, 0.0, 1.0) == 0.5)) {
+        return 9;
+    };
+    if (!(numeric::lerp(2.0, 6.0, 0.25) == 3.0) || !(numeric::lerp(2.0, 6.0, 2.0) == 10.0)) {
+        return 10;
+    };
+    if (!(numeric::lerp(-1e308, 1e308, 0.5) == 0.0) || !(numeric::lerp(1.0, 2.0, 1.0) == 2.0)) {
+        return 11;
+    };
+    return 0;
+};

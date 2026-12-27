@@ -1,0 +1,54 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> N1 value and evaluation rules
+
+var bit: bool = 2;
+var calls = 0;
+
+dot pick(flag: bool) -> i64 {
+    return () { if (flag) { return 1; }; return 4294967296; };
+};
+dot shadow(x: int) -> int { var x = 7; return x; };
+dot code(x: int, y: int) -> int { return x * 10 + y; };
+dot mark(i: int) -> int { calls++; return i; };
+class Counter { var value: int; dot bump() { this.value++; }; };
+
+dot main() -> sout {
+    var x = 10;
+    var y = 20;
+    if (code(y = 2, x = 3) != 23 || x != 10 || y != 20) { return 1; };
+    if (code((x = 4), 1) != 41 || x != 4) { return 2; };
+    if (true) { var x: int = x + 1; if (x != 5) { return 3; }; };
+    if (true) { var x = x + 1; if (x != 5) { return 4; }; };
+    if (true) { var { x: int = 1, z: int = x }; if (z != 1) { return 5; }; };
+    if (shadow(5) != 7 || x != 4) { return 6; };
+    var low: bool = 2;
+    if (bit || low || !2) { return 7; };
+    var f: f32 = 16777216.0;
+    var one: int = 1;
+    if ((f + one) != 16777216.0 || pick(false) != 4294967296 || pick(true) != 1) { return 8; };
+    var a: i32 = 1;
+    var b: u32 = 2;
+    var end: auto = a + b;
+    var sum = 0;
+    for (0...end as i) { sum += (i -> int); };
+    if (sum != 3) { return 9; };
+    var m: int[2][2] = [[11, 12], [21, 22]];
+    var i = 0;
+    var v = m[i++][i++];
+    if (v != 21 || i != 2 || len(m[mark(1)]) != 2 || calls != 1) { return 10; };
+    i = 0;
+    var pair: int[2] = [i++, i++, i++];
+    if (pair[0] != 0 || pair[1] != 1 || i != 2) { return 11; };
+    var q: int = (2147483647 + 1) / 2;
+    var byte: u8 = 255;
+    var d: u8 = 2;
+    byte /= d;
+    if (q != 1073741824 || byte != 0) { return 12; };
+    var zero: f64 = -0.0;
+    if (!(1.0 / zero < -1e308)) { return 13; };
+    const var c: Counter = Counter();
+    c.bump();
+    if (c.value != 1) { return 14; };
+    return
+        0;
+};

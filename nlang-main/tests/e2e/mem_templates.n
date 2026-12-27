@@ -1,0 +1,84 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> mem_templates
+
+const local var {
+    memory = @add("bsc/mem")
+};
+
+form Coordinates {
+    var x: i64;
+    var y: i64;
+    var z: i64;
+};
+
+template<T> dot type_size() -> int {
+    return sizeof(T);
+};
+
+template<T> dot narrow(value: int) -> int {
+    return (value -> T) -> int;
+};
+
+dot main() -> sout {
+    var allocated_number: memory::allocated<int> = memory::allocated<int>(42);
+    if (!allocated_number.is_initialized()) {
+        return 1;
+    };
+    var number: int* = allocated_number.get();
+    if (number == null || number[0] != 42) {
+        return 2;
+    };
+    allocated_number.init(43);
+    if (allocated_number.get() != number || number[0] != 42) {
+        return 14;
+    };
+    number[0] = 55;
+    if (allocated_number.release() != 1 || allocated_number.is_initialized()) {
+        return 3;
+    };
+    if (allocated_number.get() != null) {
+        return 4;
+    };
+
+    var unallocated_number: memory::UNallocated<int> = memory::UNallocated<int>();
+    if (unallocated_number.is_allocated() || unallocated_number.get() != null) {
+        return 5;
+    };
+    if (!unallocated_number.allocate(73) || !unallocated_number.is_allocated()) {
+        return 6;
+    };
+    var lazy_number: int* = unallocated_number.get();
+    if (lazy_number == null || lazy_number[0] != 73) {
+        return 7;
+    };
+    if (unallocated_number.allocate(99) || lazy_number[0] != 73) {
+        return 8;
+    };
+    if (unallocated_number.release() != 1 || unallocated_number.is_allocated()) {
+        return 9;
+    };
+
+    var coordinates: Coordinates;
+    coordinates.x = 12;
+    coordinates.y = 30;
+    coordinates.z = 40;
+    var allocated_point: memory::allocated<Coordinates> = memory::allocated<Coordinates>(coordinates);
+    var point: Coordinates* = allocated_point.get();
+    if (point == null || point[0].x != 12 || point[0].y != 30 || point[0].z != 40) {
+        return 10;
+    };
+    allocated_point.release();
+    if (type_size<char>() != 1 || type_size<Coordinates>() != 24 || type_size<int[3]>() != 12) {
+        return 11;
+    };
+
+    var raw: char* = memory::allocated(8);
+    if (raw == null) {
+        return 12;
+    };
+    memory::freed(raw);
+    if (narrow<i8>(257) != 1) {
+        return 13;
+    };
+    return 0;
+};

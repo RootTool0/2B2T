@@ -1,0 +1,10 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> preset_replace_all
+
+// @!preset replaces the previous preset.
+@preset("io");
+@!preset("add");
+
+dot main() -> sout {
+    return 0;
+};

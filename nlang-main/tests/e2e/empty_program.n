@@ -1,0 +1,6 @@
+// --==:: N Language. ::==--
+// Module: N -> Tests -> E2E -> empty_program
+
+dot main() -> int {
+    return 0;
+};

@@ -1,0 +1,133 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> bsc -> alg
+
+@add("bsc/rng");
+
+dot swap(data: int*, a: int, b: int) {
+    var value: int = data[a];
+    data[a] = data[b];
+    data[b] = value;
+};
+
+dot reverse(data: int*, size: int) {
+    for (0...size / 2 as i) {
+        swap(data, i, size - 1 - i);
+    };
+};
+
+dot insertion_sort(data: int*, size: int) {
+    for (1...size as i) {
+        var value: int = data[i];
+        var j: int = i;
+        while (j > 0 && data[j - 1] > value) {
+            data[j] = data[j - 1];
+            j -= 1;
+        };
+        data[j] = value;
+    };
+};
+
+// Move the larger child up each level and insert the saved value once.
+dot sift(data: int*, root: isize, size: isize, value: int) {
+    while (root < size / 2) {
+        var child: isize = root * 2 + 1;
+        var best: int = data[child];
+        if (child + 1 < size) {
+            var right: int = data[child + 1];
+            if (right > best) {
+                child += 1;
+                best = right;
+            };
+        };
+        if (value >= best) {
+            break;
+        };
+        data[root] = best;
+        root = child;
+    };
+    data[root] = value;
+};
+
+dot heap_sort(data: int*, size: int) {
+    var index: int = size / 2;
+    while (index > 0) {
+        index -= 1;
+        sift(data, index, size, data[index]);
+    };
+    index = size;
+    while (index > 1) {
+        index -= 1;
+        var value: int = data[index];
+        data[index] = data[0];
+        sift(data, 0, index, value);
+    };
+};
+
+dot lower_bound(data: int*, size: int, value: int) -> int {
+    var lo: int = 0;
+    var hi: int = size;
+    while (lo < hi) {
+        var mid: int = lo + (hi - lo) / 2;
+        if (data[mid] < value) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        };
+    };
+    return lo;
+};
+
+dot binary_search(data: int*, size: int, value: int) -> int {
+    var index: int = lower_bound(data, size, value);
+    if (index < size && data[index] == value) {
+        return index;
+    };
+    return -1;
+};
+
+dot unique_sorted(data: int*, size: int) -> int {
+    if (size <= 0) {
+        return 0;
+    };
+    var out: int = 1;
+    for (1...size as i) {
+        if (data[i] != data[out - 1]) {
+            data[out] = data[i];
+            out += 1;
+        };
+    };
+    return out;
+};
+
+dot shuffle(data: int*, size: int, state: u32*) {
+    while (size > 1) {
+        swap(data, size - 1, rng::bounded(state, size));
+        size -= 1;
+    };
+};
+
+dot monte_carlo_pi(state: u32*, samples: int) -> f64 {
+    if (samples <= 0) {
+        return 0.0;
+    };
+    var inside: int = 0;
+    for (0...samples as i) {
+        var x: f64 = rng::unit_f64(state);
+        var y: f64 = rng::unit_f64(state);
+        if (x * x + y * y <= 1.0) {
+            inside += 1;
+        };
+    };
+    return 4.0 * (inside -> f64) / (samples -> f64);
+};
+
+@export("alg") {
+    reverse;
+    insertion_sort;
+    heap_sort;
+    lower_bound;
+    binary_search;
+    unique_sorted;
+    shuffle;
+    monte_carlo_pi;
+};

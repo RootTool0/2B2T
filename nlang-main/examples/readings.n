@@ -1,0 +1,57 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> readings
+
+@add("bsc/io");
+@add("bsc/mem");
+
+form Summary {
+    var sum: int;
+    var count: int;
+};
+
+dot collect(data: int*, size: int, minimum: int = 0) -> Summary {
+    var result: Summary;
+    for (0...size as i) {
+        var value: int = data[i];
+        if (value < minimum) {
+            continue;
+        };
+        result.sum += value;
+        result.count += 1;
+    };
+    return result;
+};
+
+dot report(n: int) {
+    io::out(n);
+    io::out_line();
+};
+
+dot report(s: Summary) {
+    io::out("sum=");
+    report(s.sum);
+    io::out("count=");
+    report(s.count);
+    if (s.count > 0) {
+        io::out("mean=");
+        report(s.sum / s.count);
+    };
+};
+
+dot main() -> sout {
+    var readings: int[4] = [12, 14, 16, 18];
+    var data: int* = &readings[0];
+    var all: Summary = collect(data, len(readings));
+    var saved: mem::allocated<Summary> = mem::allocated<Summary>(all);
+    if (!saved.is_initialized()) {
+        return 1;
+    };
+
+    data[1] = 10;
+    var selected: Summary = collect(data, len(readings), 12);
+    var original: Summary* = saved.get();
+    report(original[0]);
+    report(selected);
+    saved.release();
+    return 0;
+};

@@ -1,0 +1,10 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> hello
+
+const local var {
+    io = @add("bsc/io")
+};
+
+dot main() -> sout {
+    io::out("Hello, World!");
+};

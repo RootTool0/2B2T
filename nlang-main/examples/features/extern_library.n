@@ -1,0 +1,11 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> features -> extern_library
+
+// @extern passes the library name to the linker.
+@extern("kernel32") {
+    dot ExitProcess(code: int) -> void;
+};
+
+dot main() -> sout {
+    return 0;
+};

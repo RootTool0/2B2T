@@ -1,0 +1,20 @@
+// --==:: N Language. ::==--
+// Module: N -> Stdlib -> bsc -> macapi
+
+@extern {
+    dot getpid() -> int;
+    dot getppid() -> int;
+};
+
+dot pid() -> int {
+    return getpid();
+};
+
+dot ppid() -> int {
+    return getppid();
+};
+
+@export("macapi") {
+    pid;
+    ppid;
+};

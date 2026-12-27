@@ -1,0 +1,9 @@
+// --==:: N Language. ::==--
+// Module: N -> Examples -> features -> use
+
+// @use syntax is accepted while context switching is still experimental.
+@use(io);
+
+dot main() -> sout {
+    return 0;
+};
