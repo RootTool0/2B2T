@@ -1,0 +1,43 @@
+@add("SDL2.n");
+@extern { dot puts(text: char*) -> int; };
+
+dot Draw(renderer: char*, event: char*) -> int {
+    var running: bool = true;
+    while (running) {
+        while (SDL2::Event::Poll(event)) {
+            if (SDL2::Event::IsQuit(event)) { running = false; };
+            if (SDL2::Event::Type(event) == SDL2::Event::Type::KeyDown()) {
+                if (SDL2::Event::Key::Scancode(event) == SDL2::Keyboard::Scancode::Escape()) {
+                    running = false;
+                };
+            };
+        };
+        if (!SDL2::Render::Color(renderer, 24, 28, 40, 255)) { return 1; };
+        if (!SDL2::Render::Clear(renderer)) { return 1; };
+        if (!SDL2::Render::Color(renderer, 70, 190, 220, 255)) { return 1; };
+        if (!SDL2::Render::FillRect(renderer, 180.0, 140.0, 280.0, 200.0)) { return 1; };
+        if (!SDL2::Render::Present(renderer)) { return 1; };
+        SDL2::Time::Delay(16);
+    };
+    return 0;
+};
+
+dot main() -> int {
+    if (!SDL2::Init(SDL2::Init::Video() | SDL2::Init::Events())) {
+        puts(SDL2::GetError());
+        return 1;
+    };
+    var window: char* = SDL2::Window::Create("N + SDL2: Escape to close", 640, 480, SDL2::Window::Flag::Resizable());
+    var renderer: char* = null;
+    var event: char* = null;
+    var result: int = 1;
+    if (window != null) { renderer = SDL2::Render::Create(window, false); };
+    if (renderer != null) { event = SDL2::Event::Create(); };
+    if (event != null) { result = Draw(renderer, event); };
+    if (result != 0) { puts(SDL2::GetError()); };
+    SDL2::Event::Destroy(event);
+    SDL2::Render::Destroy(renderer);
+    SDL2::Window::Destroy(window);
+    SDL2::Quit();
+    return result;
+};

@@ -1,0 +1,348 @@
+@add("SDL/Memory.n");
+
+namespace SDL2 {
+    namespace Raw {
+        @extern("SDL2") {
+            dot SDL_SetMainReady() -> void;
+            dot SDL_Init(flags: u32) -> int;
+            dot SDL_Quit() -> void;
+            dot SDL_GetError() -> char*;
+            dot SDL_ClearError() -> void;
+            dot SDL_GetVersion(version: char*) -> void;
+            dot SDL_SetHint(name: char*, value: char*) -> int;
+            dot SDL_malloc(size: usize) -> char*;
+            dot SDL_free(memory: char*) -> void;
+            dot SDL_memset(memory: char*, value: int, size: usize) -> char*;
+            dot SDL_CreateWindow(title: char*, x: int, y: int, width: int, height: int, flags: u32) -> char*;
+            dot SDL_DestroyWindow(window: char*) -> void;
+            dot SDL_GetWindowSize(window: char*, width: int*, height: int*) -> void;
+            dot SDL_GetWindowID(window: char*) -> u32;
+            dot SDL_SetWindowSize(window: char*, width: int, height: int) -> void;
+            dot SDL_SetWindowTitle(window: char*, title: char*) -> void;
+            dot SDL_ShowWindow(window: char*) -> void;
+            dot SDL_HideWindow(window: char*) -> void;
+            dot SDL_CreateRenderer(window: char*, index: int, flags: u32) -> char*;
+            dot SDL_DestroyRenderer(renderer: char*) -> void;
+            dot SDL_SetRenderDrawColor(renderer: char*, red: u8, green: u8, blue: u8, alpha: u8) -> int;
+            dot SDL_RenderClear(renderer: char*) -> int;
+            dot SDL_RenderPresent(renderer: char*) -> void;
+            dot SDL_RenderDrawPointF(renderer: char*, x: f32, y: f32) -> int;
+            dot SDL_RenderDrawLineF(renderer: char*, x1: f32, y1: f32, x2: f32, y2: f32) -> int;
+            dot SDL_RenderDrawRectF(renderer: char*, rect: char*) -> int;
+            dot SDL_RenderFillRectF(renderer: char*, rect: char*) -> int;
+            dot SDL_RenderCopyF(renderer: char*, texture: char*, source: char*, destination: char*) -> int;
+            dot SDL_RenderReadPixels(renderer: char*, rect: char*, format: u32, pixels: char*, pitch: int) -> int;
+            dot SDL_RWFromFile(path: char*, mode: char*) -> char*;
+            dot SDL_LoadBMP_RW(stream: char*, close_stream: int) -> char*;
+            dot SDL_FreeSurface(surface: char*) -> void;
+            dot SDL_CreateTextureFromSurface(renderer: char*, surface: char*) -> char*;
+            dot SDL_CreateTexture(renderer: char*, format: u32, access: int, width: int, height: int) -> char*;
+            dot SDL_UpdateTexture(texture: char*, rect: char*, pixels: char*, pitch: int) -> int;
+            dot SDL_QueryTexture(texture: char*, format: u32*, access: int*, width: int*, height: int*) -> int;
+            dot SDL_SetTextureBlendMode(texture: char*, mode: int) -> int;
+            dot SDL_DestroyTexture(texture: char*) -> void;
+            dot SDL_PollEvent(event: char*) -> int;
+            dot SDL_WaitEvent(event: char*) -> int;
+            dot SDL_WaitEventTimeout(event: char*, timeout: int) -> int;
+            dot SDL_PushEvent(event: char*) -> int;
+            dot SDL_GetKeyboardState(count: int*) -> u8*;
+            dot SDL_GetScancodeName(scancode: int) -> char*;
+            dot SDL_GetKeyName(key: int) -> char*;
+            dot SDL_GetMouseState(x: int*, y: int*) -> u32;
+            dot SDL_StartTextInput() -> void;
+            dot SDL_StopTextInput() -> void;
+            dot SDL_SetClipboardText(text: char*) -> int;
+            dot SDL_GetClipboardText() -> char*;
+            dot SDL_Delay(milliseconds: u32) -> void;
+            dot SDL_GetTicks64() -> u64;
+            dot SDL_GetPerformanceCounter() -> u64;
+            dot SDL_GetPerformanceFrequency() -> u64;
+        };
+    };
+
+    dot Init(flags: u32) -> bool {
+        SDL2::Raw::SDL_SetMainReady();
+        return SDL2::Raw::SDL_Init(flags) == 0;
+    };
+    dot Quit() -> void { SDL2::Raw::SDL_Quit(); };
+    dot GetError() -> char* { return SDL2::Raw::SDL_GetError(); };
+    dot ClearError() -> void { SDL2::Raw::SDL_ClearError(); };
+    dot Version() -> int {
+        var version: u8[3];
+        SDL2::Raw::SDL_GetVersion((&version[0]) -> char*);
+        return (version[0] -> int) * 1000000 + (version[1] -> int) * 1000 + (version[2] -> int);
+    };
+
+    namespace Init {
+        dot Timer() -> u32 { return 1; };
+        dot Audio() -> u32 { return 16; };
+        dot Video() -> u32 { return 32; };
+        dot Events() -> u32 { return 16384; };
+    };
+    namespace Hint {
+        dot Set(name: char*, value: char*) -> bool { return SDL2::Raw::SDL_SetHint(name, value) != 0; };
+    };
+    namespace Memory {
+        dot Allocate(size: usize) -> char* { return SDL2::Raw::SDL_malloc(size); };
+        dot Free(memory: char*) -> void { SDL2::Raw::SDL_free(memory); };
+    };
+
+    namespace Window {
+        namespace Flag {
+            dot Fullscreen() -> u32 { return 1; };
+            dot Hidden() -> u32 { return 8; };
+            dot Borderless() -> u32 { return 16; };
+            dot Resizable() -> u32 { return 32; };
+            dot HighDPI() -> u32 { return 8192; };
+            dot AlwaysOnTop() -> u32 { return 32768; };
+        };
+        dot Create(title: char*, width: int, height: int, flags: u32) -> char* {
+            return SDL2::Raw::SDL_CreateWindow(title, 805240832, 805240832, width, height, flags);
+        };
+        dot Destroy(window: char*) -> void { if (window != null) { SDL2::Raw::SDL_DestroyWindow(window); }; };
+        dot ID(window: char*) -> u32 { return SDL2::Raw::SDL_GetWindowID(window); };
+        dot Size(window: char*, width: int*, height: int*) -> bool {
+            if (window == null) { return false; };
+            SDL2::Raw::SDL_GetWindowSize(window, width, height);
+            return true;
+        };
+        dot SetSize(window: char*, width: int, height: int) -> bool {
+            if (window == null || width <= 0 || height <= 0) { return false; };
+            SDL2::Raw::SDL_SetWindowSize(window, width, height);
+            return true;
+        };
+        dot SetTitle(window: char*, title: char*) -> bool {
+            if (window == null || title == null) { return false; };
+            SDL2::Raw::SDL_SetWindowTitle(window, title);
+            return true;
+        };
+        dot Show(window: char*) -> void { SDL2::Raw::SDL_ShowWindow(window); };
+        dot Hide(window: char*) -> void { SDL2::Raw::SDL_HideWindow(window); };
+    };
+
+    namespace Render {
+        dot Create(window: char*, vsync: bool) -> char* {
+            var flags: u32 = 0;
+            if (vsync) { flags = 4; };
+            return SDL2::Raw::SDL_CreateRenderer(window, -1, flags);
+        };
+        dot Destroy(renderer: char*) -> void {
+            if (renderer != null) { SDL2::Raw::SDL_DestroyRenderer(renderer); };
+        };
+        dot Color(renderer: char*, red: u8, green: u8, blue: u8, alpha: u8) -> bool {
+            return SDL2::Raw::SDL_SetRenderDrawColor(renderer, red, green, blue, alpha) == 0;
+        };
+        dot Clear(renderer: char*) -> bool { return SDL2::Raw::SDL_RenderClear(renderer) == 0; };
+        dot Present(renderer: char*) -> bool {
+            if (renderer == null) { return false; };
+            SDL2::Raw::SDL_RenderPresent(renderer);
+            return true;
+        };
+        dot Point(renderer: char*, x: f32, y: f32) -> bool {
+            return SDL2::Raw::SDL_RenderDrawPointF(renderer, x, y) == 0;
+        };
+        dot Line(renderer: char*, x1: f32, y1: f32, x2: f32, y2: f32) -> bool {
+            return SDL2::Raw::SDL_RenderDrawLineF(renderer, x1, y1, x2, y2) == 0;
+        };
+        dot Rect(renderer: char*, x: f32, y: f32, width: f32, height: f32) -> bool {
+            var rect: f32[4] = [x, y, width, height];
+            return SDL2::Raw::SDL_RenderDrawRectF(renderer, (&rect[0]) -> char*) == 0;
+        };
+        dot FillRect(renderer: char*, x: f32, y: f32, width: f32, height: f32) -> bool {
+            var rect: f32[4] = [x, y, width, height];
+            return SDL2::Raw::SDL_RenderFillRectF(renderer, (&rect[0]) -> char*) == 0;
+        };
+    };
+
+    namespace Texture {
+        namespace Format {
+            dot RGBA32() -> u32 { return 376840196; };
+        };
+        dot FromBMP(renderer: char*, path: char*) -> char* {
+            var stream: char* = SDL2::Raw::SDL_RWFromFile(path, "rb");
+            if (stream == null) { return SDL::Detail::Null(); };
+            var surface: char* = SDL2::Raw::SDL_LoadBMP_RW(stream, 1);
+            if (surface == null) { return SDL::Detail::Null(); };
+            var texture: char* = SDL2::Raw::SDL_CreateTextureFromSurface(renderer, surface);
+            SDL2::Raw::SDL_FreeSurface(surface);
+            return texture;
+        };
+        dot FromRGBA(renderer: char*, pixels: u8*, length: usize, width: int, height: int) -> char* {
+            if (pixels == null || width <= 0 || height <= 0 || width > 536870911) { return SDL::Detail::Null(); };
+            var pitch: usize = (width -> usize) * 4;
+            if (length < pitch * (height -> usize)) { return SDL::Detail::Null(); };
+            var texture: char* = SDL2::Raw::SDL_CreateTexture(renderer, SDL2::Texture::Format::RGBA32(), 0, width, height);
+            if (texture == null) { return SDL::Detail::Null(); };
+            if (SDL2::Raw::SDL_UpdateTexture(texture, null, pixels -> char*, pitch -> int) != 0) {
+                SDL2::Raw::SDL_DestroyTexture(texture);
+                return SDL::Detail::Null();
+            };
+            return texture;
+        };
+        dot Destroy(texture: char*) -> void {
+            if (texture != null) { SDL2::Raw::SDL_DestroyTexture(texture); };
+        };
+        dot Size(texture: char*, width: int*, height: int*) -> bool {
+            return SDL2::Raw::SDL_QueryTexture(texture, null, null, width, height) == 0;
+        };
+        dot Blend(texture: char*, enabled: bool) -> bool {
+            var mode: int = 0;
+            if (enabled) { mode = 1; };
+            return SDL2::Raw::SDL_SetTextureBlendMode(texture, mode) == 0;
+        };
+        dot Draw(renderer: char*, texture: char*, x: f32, y: f32, width: f32, height: f32) -> bool {
+            var rect: f32[4] = [x, y, width, height];
+            return SDL2::Raw::SDL_RenderCopyF(renderer, texture, null, (&rect[0]) -> char*) == 0;
+        };
+    };
+
+    namespace Event {
+        namespace Type {
+            dot Quit() -> u32 { return 256; };
+            dot Window() -> u32 { return 512; };
+            dot KeyDown() -> u32 { return 768; };
+            dot KeyUp() -> u32 { return 769; };
+            dot TextInput() -> u32 { return 771; };
+            dot MouseMotion() -> u32 { return 1024; };
+            dot MouseButtonDown() -> u32 { return 1025; };
+            dot MouseButtonUp() -> u32 { return 1026; };
+            dot MouseWheel() -> u32 { return 1027; };
+        };
+        dot Size() -> usize { return 56; };
+        dot Create() -> char* {
+            if (sizeof(usize) != 8) { return SDL::Detail::Null(); };
+            var event: char* = SDL2::Raw::SDL_malloc(SDL2::Event::Size());
+            if (event != null) { SDL2::Event::Clear(event); };
+            return event;
+        };
+        dot Destroy(event: char*) -> void { SDL2::Raw::SDL_free(event); };
+        dot Clear(event: char*) -> void {
+            if (event != null) { SDL2::Raw::SDL_memset(event, 0, SDL2::Event::Size()); };
+        };
+        dot Type(event: char*) -> u32 { return SDL::Detail::U32(event, 0); };
+        dot SetType(event: char*, kind: u32) -> void {
+            SDL2::Event::Clear(event);
+            SDL::Detail::WriteU32(event, 0, kind);
+        };
+        dot Timestamp(event: char*) -> u64 { return SDL::Detail::U32(event, 4) -> u64; };
+        dot Poll(event: char*) -> bool {
+            if (event == null) { return false; };
+            return SDL2::Raw::SDL_PollEvent(event) == 1;
+        };
+        dot Wait(event: char*) -> bool {
+            if (event == null) { return false; };
+            return SDL2::Raw::SDL_WaitEvent(event) == 1;
+        };
+        dot WaitTimeout(event: char*, milliseconds: int) -> bool {
+            if (event == null) { return false; };
+            return SDL2::Raw::SDL_WaitEventTimeout(event, milliseconds) == 1;
+        };
+        dot Push(event: char*) -> bool {
+            if (event == null) { return false; };
+            return SDL2::Raw::SDL_PushEvent(event) == 1;
+        };
+        dot PushQuit() -> bool {
+            var event: char* = SDL2::Event::Create();
+            if (event == null) { return false; };
+            SDL2::Event::SetType(event, SDL2::Event::Type::Quit());
+            var result: bool = SDL2::Event::Push(event);
+            SDL2::Event::Destroy(event);
+            return result;
+        };
+        dot IsQuit(event: char*) -> bool {
+            if (SDL2::Event::Type(event) == SDL2::Event::Type::Quit()) { return true; };
+            return SDL2::Event::Type(event) == SDL2::Event::Type::Window() && SDL2::Event::Window::Kind(event) == 14;
+        };
+        namespace Key {
+            dot Scancode(event: char*) -> int { return SDL::Detail::I32(event, 16); };
+            dot Code(event: char*) -> int { return SDL::Detail::I32(event, 20); };
+            dot Modifiers(event: char*) -> u16 { return SDL::Detail::U16(event, 24); };
+            dot Repeat(event: char*) -> bool { return SDL::Detail::U8(event, 13) != 0; };
+        };
+        namespace Window {
+            dot ID(event: char*) -> u32 { return SDL::Detail::U32(event, 8); };
+            dot Kind(event: char*) -> u8 { return SDL::Detail::U8(event, 12); };
+            dot Width(event: char*) -> int { return SDL::Detail::I32(event, 16); };
+            dot Height(event: char*) -> int { return SDL::Detail::I32(event, 20); };
+        };
+        namespace Mouse {
+            dot X(event: char*) -> f32 { return SDL::Detail::I32(event, 20) -> f32; };
+            dot Y(event: char*) -> f32 { return SDL::Detail::I32(event, 24) -> f32; };
+            dot DeltaX(event: char*) -> f32 { return SDL::Detail::I32(event, 28) -> f32; };
+            dot DeltaY(event: char*) -> f32 { return SDL::Detail::I32(event, 32) -> f32; };
+            dot Button(event: char*) -> u8 { return SDL::Detail::U8(event, 16); };
+            dot Clicks(event: char*) -> u8 { return SDL::Detail::U8(event, 18); };
+            dot Buttons(event: char*) -> u32 { return SDL::Detail::U32(event, 16); };
+        };
+        namespace Wheel {
+            dot X(event: char*) -> f32 { return SDL::Detail::F32(event, 28); };
+            dot Y(event: char*) -> f32 { return SDL::Detail::F32(event, 32); };
+            dot Flipped(event: char*) -> bool { return SDL::Detail::U32(event, 24) == 1; };
+        };
+        namespace Text {
+            dot Value(event: char*) -> char* {
+                if (event == null) { return SDL::Detail::Null(); };
+                return event + 12;
+            };
+        };
+    };
+
+    namespace Keyboard {
+        namespace Scancode {
+            dot A() -> int { return 4; };
+            dot D() -> int { return 7; };
+            dot S() -> int { return 22; };
+            dot W() -> int { return 26; };
+            dot Return() -> int { return 40; };
+            dot Escape() -> int { return 41; };
+            dot Space() -> int { return 44; };
+            dot Right() -> int { return 79; };
+            dot Left() -> int { return 80; };
+            dot Down() -> int { return 81; };
+            dot Up() -> int { return 82; };
+        };
+        dot Pressed(scancode: int) -> bool {
+            var count: int = 0;
+            var keys: u8* = SDL2::Raw::SDL_GetKeyboardState(&count);
+            if (keys == null || scancode < 0 || scancode >= count) { return false; };
+            return keys[scancode] != 0;
+        };
+        dot ScancodeName(scancode: int) -> char* { return SDL2::Raw::SDL_GetScancodeName(scancode); };
+        dot KeyName(key: int) -> char* { return SDL2::Raw::SDL_GetKeyName(key); };
+        dot StartTextInput(window: char*) -> bool {
+            if (window == null) { return false; };
+            SDL2::Raw::SDL_StartTextInput();
+            return true;
+        };
+        dot StopTextInput(window: char*) -> bool {
+            if (window == null) { return false; };
+            SDL2::Raw::SDL_StopTextInput();
+            return true;
+        };
+    };
+    namespace Mouse {
+        namespace Button {
+            dot Left() -> u8 { return 1; };
+            dot Middle() -> u8 { return 2; };
+            dot Right() -> u8 { return 3; };
+        };
+        dot State(x: f32*, y: f32*) -> u32 {
+            var native_x: int = 0;
+            var native_y: int = 0;
+            var buttons: u32 = SDL2::Raw::SDL_GetMouseState(&native_x, &native_y);
+            if (x != null) { x[0] = native_x -> f32; };
+            if (y != null) { y[0] = native_y -> f32; };
+            return buttons;
+        };
+    };
+    namespace Clipboard {
+        dot Set(text: char*) -> bool { return SDL2::Raw::SDL_SetClipboardText(text) == 0; };
+        dot Get() -> char* { return SDL2::Raw::SDL_GetClipboardText(); };
+    };
+    namespace Time {
+        dot Delay(milliseconds: u32) -> void { SDL2::Raw::SDL_Delay(milliseconds); };
+        dot Ticks() -> u64 { return SDL2::Raw::SDL_GetTicks64(); };
+        dot Counter() -> u64 { return SDL2::Raw::SDL_GetPerformanceCounter(); };
+        dot Frequency() -> u64 { return SDL2::Raw::SDL_GetPerformanceFrequency(); };
+    };
+};

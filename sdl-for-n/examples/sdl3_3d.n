@@ -1,0 +1,210 @@
+@add("demo/Common.n");
+
+namespace Raster3D {
+    dot Project(horizontal: float, vertical: float, forward: float, yaw: float, pitch: float, distance: float, projected: f64*, index: int) -> void {
+        var rotated_x: float = horizontal * Demo::Cos(yaw) + forward * Demo::Sin(yaw);
+        var rotated_z: float = forward * Demo::Cos(yaw) - horizontal * Demo::Sin(yaw);
+        var rotated_y: float = vertical * Demo::Cos(pitch) - rotated_z * Demo::Sin(pitch);
+        var depth: float = vertical * Demo::Sin(pitch) + rotated_z * Demo::Cos(pitch) + distance;
+        projected[index] = 160.0 + rotated_x * 190.0 / depth;
+        projected[index + 1] = 96.0 - rotated_y * 190.0 / depth;
+        projected[index + 2] = 1.0 / depth;
+    };
+    dot Edge(first_x: int, first_y: int, second_x: int, second_y: int, point_x: int, point_y: int) -> int {
+        return (point_x - first_x) * (second_y - first_y) - (point_y - first_y) * (second_x - first_x);
+    };
+    dot Triangle(pixels: u32*, depths: f64*, vertices: f64*, first: int, second: int, third: int, color: u32) -> void {
+        var first_x: int = vertices[first * 3] -> int;
+        var first_y: int = vertices[first * 3 + 1] -> int;
+        var second_x: int = vertices[second * 3] -> int;
+        var second_y: int = vertices[second * 3 + 1] -> int;
+        var third_x: int = vertices[third * 3] -> int;
+        var third_y: int = vertices[third * 3 + 1] -> int;
+        var area: int = Raster3D::Edge(first_x, first_y, second_x, second_y, third_x, third_y);
+        if (area == 0) { return; };
+        var direction: int = 1;
+        if (area < 0) { direction = -1; area = -area; };
+        var left: int = first_x;
+        var right: int = first_x;
+        var top: int = first_y;
+        var bottom: int = first_y;
+        if (second_x < left) { left = second_x; };
+        if (third_x < left) { left = third_x; };
+        if (second_x > right) { right = second_x; };
+        if (third_x > right) { right = third_x; };
+        if (second_y < top) { top = second_y; };
+        if (third_y < top) { top = third_y; };
+        if (second_y > bottom) { bottom = second_y; };
+        if (third_y > bottom) { bottom = third_y; };
+        left = Demo::Clamp(left, 0, 319);
+        right = Demo::Clamp(right, 0, 319);
+        top = Demo::Clamp(top, 0, 191);
+        bottom = Demo::Clamp(bottom, 0, 191);
+        var first_depth: float = vertices[first * 3 + 2] / (area -> float);
+        var second_depth: float = vertices[second * 3 + 2] / (area -> float);
+        var third_depth: float = vertices[third * 3 + 2] / (area -> float);
+        var row: int = top;
+        while (row <= bottom) {
+            var column: int = left;
+            var weight_first: int = direction * Raster3D::Edge(second_x, second_y, third_x, third_y, left, row);
+            var weight_second: int = direction * Raster3D::Edge(third_x, third_y, first_x, first_y, left, row);
+            var weight_third: int = direction * Raster3D::Edge(first_x, first_y, second_x, second_y, left, row);
+            while (column <= right) {
+                if (weight_first >= 0 && weight_second >= 0 && weight_third >= 0) {
+                    var reciprocal: float = (weight_first -> float) * first_depth + (weight_second -> float) * second_depth + (weight_third -> float) * third_depth;
+                    var offset: int = row * 320 + column;
+                    if (reciprocal > depths[offset]) {
+                        pixels[offset] = color;
+                        depths[offset] = reciprocal;
+                    };
+                };
+                weight_first += direction * (third_y - second_y);
+                weight_second += direction * (first_y - third_y);
+                weight_third += direction * (second_y - first_y);
+                column++;
+            };
+            row++;
+        };
+    };
+    dot Cube(pixels: u32*, depths: f64*, angle: float, size: float, center_x: float, center_y: float, center_z: float, yaw: float, pitch: float, distance: float, red: int, green: int, blue: int) -> void {
+        var vertices: f64[24];
+        var indices: int[36] = [0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 0, 2, 4, 4, 2, 6, 1, 5, 3, 5, 7, 3, 0, 4, 1, 1, 4, 5, 2, 3, 6, 3, 7, 6];
+        var vertex: int = 0;
+        var cosine: float = Demo::Cos(angle);
+        var sine: float = Demo::Sin(angle);
+        var tilt_cosine: float = Demo::Cos(angle * 0.61);
+        var tilt_sine: float = Demo::Sin(angle * 0.61);
+        while (vertex < 8) {
+            var local_x: float = -size;
+            var local_y: float = -size;
+            var local_z: float = -size;
+            if ((vertex & 1) != 0) { local_x = size; };
+            if ((vertex & 2) != 0) { local_y = size; };
+            if ((vertex & 4) != 0) { local_z = size; };
+            var turned_x: float = local_x * cosine + local_z * sine;
+            var turned_z: float = local_z * cosine - local_x * sine;
+            var turned_y: float = local_y * tilt_cosine - turned_z * tilt_sine;
+            var final_z: float = local_y * tilt_sine + turned_z * tilt_cosine;
+            Raster3D::Project(turned_x + center_x, turned_y + center_y, final_z + center_z, yaw, pitch, distance, &vertices[0], vertex * 3);
+            vertex++;
+        };
+        var face: int = 0;
+        while (face < 6) {
+            var normal_x: float = 0.0;
+            var normal_y: float = 0.0;
+            var normal_z: float = 0.0;
+            if (face == 0) { normal_z = -1.0; };
+            if (face == 1) { normal_z = 1.0; };
+            if (face == 2) { normal_x = -1.0; };
+            if (face == 3) { normal_x = 1.0; };
+            if (face == 4) { normal_y = -1.0; };
+            if (face == 5) { normal_y = 1.0; };
+            var turned_x: float = normal_x * cosine + normal_z * sine;
+            var turned_z: float = normal_z * cosine - normal_x * sine;
+            var turned_y: float = normal_y * tilt_cosine - turned_z * tilt_sine;
+            var final_z: float = normal_y * tilt_sine + turned_z * tilt_cosine;
+            var light: float = Demo::Limit(turned_x * -0.4 + turned_y * 0.75 - final_z * 0.5, 0.0, 1.0);
+            var shade: float = 0.26 + light * 0.74;
+            var color: u32 = Demo::RGBA(((red -> float) * shade) -> int, ((green -> float) * shade) -> int, ((blue -> float) * shade) -> int);
+            var base: int = face * 6;
+            Raster3D::Triangle(pixels, depths, &vertices[0], indices[base], indices[base + 1], indices[base + 2], color);
+            Raster3D::Triangle(pixels, depths, &vertices[0], indices[base + 3], indices[base + 4], indices[base + 5], color);
+            face++;
+        };
+    };
+    dot Clear(pixels: u32*, depths: f64*) -> void {
+        var row: int = 0;
+        while (row < 192) {
+            var color: u32 = Demo::RGBA(10 + row / 18, 16 + row / 12, 30 + row / 8);
+            var column: int = 0;
+            while (column < 320) {
+                var offset: int = row * 320 + column;
+                pixels[offset] = color;
+                depths[offset] = 0.0;
+                if (row > 112 && ((column + 160) % 32 == 0 || row % 16 == 0)) {
+                    pixels[offset] = Demo::RGBA(30, 48, 66);
+                };
+                column++;
+            };
+            row++;
+        };
+    };
+    dot Check(pixels: u32*, depths: f64*) -> bool {
+        Raster3D::Clear(pixels, depths);
+        var triangle: f64[9] = [10.0, 10.0, 0.25, 30.0, 10.0, 0.25, 10.0, 30.0, 0.25];
+        var first_color: u32 = Demo::RGBA(240, 100, 30);
+        var second_color: u32 = Demo::RGBA(40, 220, 150);
+        Raster3D::Triangle(pixels, depths, &triangle[0], 0, 1, 2, first_color);
+        if (pixels[4815] != first_color || depths[4815] < 0.24) { return false; };
+        triangle[2] = 0.1;
+        triangle[5] = 0.1;
+        triangle[8] = 0.1;
+        Raster3D::Triangle(pixels, depths, &triangle[0], 2, 1, 0, second_color);
+        if (pixels[4815] != first_color) { return false; };
+        triangle[2] = 0.5;
+        triangle[5] = 0.5;
+        triangle[8] = 0.5;
+        Raster3D::Triangle(pixels, depths, &triangle[0], 0, 1, 2, second_color);
+        return pixels[4815] == second_color && depths[4815] > 0.49;
+    };
+};
+
+dot Animate3D(renderer: char*, event: char*, pixels: u32*, depths: f64*, texture: char*) -> int {
+    if (!Raster3D::Check(pixels, depths)) { return 10; };
+    var running: bool = true;
+    var paused: bool = false;
+    var angle: float = 0.45;
+    var yaw: float = 0.0;
+    var pitch: float = 0.28;
+    var distance: float = 8.0;
+    var frame: int = 0;
+    var frame_limit: int = Demo::FrameLimit();
+    var previous: u64 = SDL3::Time::Ticks();
+    while (running) {
+        var delta: float = Demo::Delta(&previous, frame_limit);
+        while (SDL3::Event::Poll(event)) {
+            if (Demo::Closing(event)) { running = false; };
+            if (Demo::Key(event, SDL3::Keyboard::Scancode::Space())) { paused = !paused; };
+            if (Demo::Key(event, 21)) { yaw = 0.0; pitch = 0.28; distance = 8.0; angle = 0.45; };
+            if (SDL3::Event::Type(event) == SDL3::Event::Type::MouseWheel()) {
+                distance = Demo::Limit(distance - (SDL3::Event::Wheel::Y(event) -> float) * 0.5, 6.0, 12.0);
+            };
+        };
+        if (SDL3::Keyboard::Pressed(SDL3::Keyboard::Scancode::Left())) { yaw = yaw - delta; };
+        if (SDL3::Keyboard::Pressed(SDL3::Keyboard::Scancode::Right())) { yaw = yaw + delta; };
+        if (SDL3::Keyboard::Pressed(SDL3::Keyboard::Scancode::Up())) { pitch = pitch + delta; };
+        if (SDL3::Keyboard::Pressed(SDL3::Keyboard::Scancode::Down())) { pitch = pitch - delta; };
+        yaw = Demo::Limit(yaw, -0.7, 0.7);
+        pitch = Demo::Limit(pitch, -0.35, 0.9);
+        if (!paused) { angle = angle + delta * 0.65; };
+        Raster3D::Clear(pixels, depths);
+        Raster3D::Cube(pixels, depths, angle, 0.9, -1.8, 0.0, 0.6, yaw, pitch, distance, 66, 221, 191);
+        Raster3D::Cube(pixels, depths, -angle * 0.8 + 0.3, 1.0, 0.0, 0.25, -0.6, yaw, pitch, distance, 255, 183, 79);
+        Raster3D::Cube(pixels, depths, angle * 1.2, 0.75, 1.9, -0.2, 0.8, yaw, pitch, distance, 174, 130, 255);
+        if (!Demo::Upload(renderer, texture, pixels, 320)) { return 11; };
+        if (!Demo::Header(renderer, "N / SOFTWARE 3D", "ARROWS: ORBIT   WHEEL: ZOOM   SPACE: PAUSE   R: RESET   ESC: EXIT")) { return 12; };
+        if (!Demo::Text(renderer, "36 TRIANGLES / PERSPECTIVE / Z-BUFFER / FLAT LIGHTING", 24, 610, 1, 142, 169, 193)) { return 12; };
+        if (paused) { if (!Demo::Text(renderer, "PAUSED", 842, 20, 2, 255, 188, 88)) { return 12; }; };
+        if (!SDL3::Render::Present(renderer)) { return 13; };
+        frame++;
+        if (frame_limit > 0 && frame >= frame_limit) { running = false; };
+        SDL3::Time::Delay(8);
+    };
+    return 0;
+};
+
+dot Scene(window: char*, renderer: char*, event: char*) -> int {
+    var pixels: u32* = SDL3::Memory::Allocate(320 * 192 * 4) -> u32*;
+    var depths: f64* = SDL3::Memory::Allocate(320 * 192 * 8) -> f64*;
+    var texture: char* = Demo::Texture(renderer, 320, 192);
+    var result: int = 3;
+    if (pixels != null && depths != null && texture != null) {
+        result = Animate3D(renderer, event, pixels, depths, texture);
+    };
+    SDL3::Texture::Destroy(texture);
+    SDL3::Memory::Free(depths -> char*);
+    SDL3::Memory::Free(pixels -> char*);
+    return result;
+};
+
+dot main() -> int { return Demo::Run("N + SDL3 / software 3D"); };

@@ -1,0 +1,108 @@
+@add("SDL3.n");
+@extern { dot puts(text: char*) -> int; };
+
+dot Pixel(renderer: char*, x: int, y: int, red: u8, green: u8, blue: u8) -> bool {
+    var surface: char* = SDL3::Raw::SDL_RenderReadPixels(renderer, null);
+    if (surface == null) { return false; };
+    var actual_red: u8 = 0;
+    var actual_green: u8 = 0;
+    var actual_blue: u8 = 0;
+    var actual_alpha: u8 = 0;
+    var result: bool = SDL3::Raw::SDL_ReadSurfacePixel(surface, x, y, &actual_red, &actual_green, &actual_blue, &actual_alpha);
+    SDL3::Raw::SDL_DestroySurface(surface);
+    return result && actual_red == red && actual_green == green && actual_blue == blue && actual_alpha == 255;
+};
+
+dot Check(window: char*, renderer: char*, event: char*) -> int {
+    if (SDL3::Version() < 3002000 || SDL3::Version() >= 4000000) { return 10; };
+    if (SDL3::Event::Size() != 128) { return 11; };
+    var width: int = 0;
+    var height: int = 0;
+    if (!SDL3::Window::Size(window, &width, &height)) { return 12; };
+    if (width != 32 || height != 24) { return 13; };
+    if (!SDL3::Window::SetTitle(window, "SDL3 N test")) { return 14; };
+    if (!SDL3::Render::Color(renderer, 12, 34, 56, 255)) { return 15; };
+    if (!SDL3::Render::Clear(renderer) || !Pixel(renderer, 0, 0, 12, 34, 56)) { return 16; };
+    if (!SDL3::Render::Color(renderer, 90, 180, 220, 255)) { return 17; };
+    if (!SDL3::Render::FillRect(renderer, 2.0, 3.0, 8.0, 6.0)) { return 18; };
+    if (!Pixel(renderer, 3, 4, 90, 180, 220) || !Pixel(renderer, 0, 0, 12, 34, 56)) { return 19; };
+    if (!SDL3::Render::Point(renderer, 0.0, 0.0)) { return 20; };
+    if (!SDL3::Render::Line(renderer, 0.0, 1.0, 3.0, 1.0)) { return 21; };
+    if (!SDL3::Render::Rect(renderer, 1.0, 1.0, 4.0, 4.0)) { return 22; };
+
+    var pixels: u8[16] = [210, 80, 25, 255, 210, 80, 25, 255, 210, 80, 25, 255, 210, 80, 25, 255];
+    if (SDL3::Texture::FromRGBA(renderer, &pixels[0], 15, 2, 2) != null) { return 23; };
+    var texture: char* = SDL3::Texture::FromRGBA(renderer, &pixels[0], 16, 2, 2);
+    if (texture == null) { return 24; };
+    var texture_ok: bool = SDL3::Texture::Size(texture, &width, &height);
+    texture_ok = texture_ok && width == 2 && height == 2;
+    texture_ok = texture_ok && SDL3::Texture::Blend(texture, false);
+    texture_ok = texture_ok && SDL3::Texture::Draw(renderer, texture, 12.0, 8.0, 4.0, 4.0);
+    texture_ok = texture_ok && Pixel(renderer, 13, 9, 210, 80, 25);
+    SDL3::Texture::Destroy(texture);
+    if (!texture_ok) { return 25; };
+    if (!SDL3::Render::Present(renderer)) { return 26; };
+
+    while (SDL3::Event::Poll(event)) {};
+    SDL3::Event::SetType(event, SDL3::Event::Type::KeyDown());
+    SDL::Detail::WriteU32(event, 16, SDL3::Window::ID(window));
+    SDL::Detail::WriteU32(event, 24, 41);
+    SDL::Detail::WriteU32(event, 28, 27);
+    SDL::Detail::WriteU32(event, 32, 3);
+    event[36] = 1;
+    event[37] = 1;
+    if (!SDL3::Event::Push(event) || !SDL3::Event::WaitTimeout(event, 50)) { return 30; };
+    if (SDL3::Event::Type(event) != SDL3::Event::Type::KeyDown()) { return 31; };
+    if (SDL3::Event::Key::Scancode(event) != SDL3::Keyboard::Scancode::Escape()) { return 32; };
+    if (SDL3::Event::Key::Code(event) != 27 || !SDL3::Event::Key::Repeat(event)) { return 33; };
+    if (SDL3::Event::Key::Modifiers(event) != 3) { return 34; };
+    if (SDL3::Event::Window::ID(event) != SDL3::Window::ID(window)) { return 35; };
+    SDL3::Event::SetType(event, SDL3::Event::Type::TextInput());
+    var text: char* = "N!";
+    SDL::Detail::memcpy(event + 24, (&text) -> char*, sizeof(usize));
+    var received: char* = SDL3::Event::Text::Value(event);
+    if (received == null || received[0] != 78 || received[1] != 33) { return 36; };
+    SDL3::Event::SetType(event, SDL3::Event::Type::WindowCloseRequested());
+    if (!SDL3::Event::IsQuit(event)) { return 37; };
+    SDL3::Event::Clear(event);
+    if (SDL3::Event::Type(event) != 0 || SDL3::Event::Timestamp(event) != 0) { return 38; };
+    if (!SDL3::Event::PushQuit() || !SDL3::Event::Wait(event)) { return 39; };
+    if (!SDL3::Event::IsQuit(event) || SDL3::Event::Poll(null)) { return 40; };
+
+    if (SDL3::Keyboard::Pressed(-1) || SDL3::Keyboard::Pressed(99999)) { return 41; };
+    if (!SDL3::Keyboard::StartTextInput(window) || !SDL3::Keyboard::StopTextInput(window)) { return 42; };
+    var mouse_x: f32 = 123.0;
+    var mouse_y: f32 = 123.0;
+    SDL3::Mouse::State(&mouse_x, &mouse_y);
+    if (mouse_x == 123.0 || mouse_y == 123.0) { return 43; };
+    if (!SDL3::Clipboard::Set("N SDL3 clipboard")) { return 44; };
+    var clipboard: char* = SDL3::Clipboard::Get();
+    if (clipboard == null) { return 45; };
+    var clipboard_ok: bool = clipboard[0] == 78 && clipboard[2] == 83;
+    SDL3::Memory::Free(clipboard);
+    if (!clipboard_ok) { return 46; };
+    var before: u64 = SDL3::Time::Ticks();
+    var counter: u64 = SDL3::Time::Counter();
+    SDL3::Time::Delay(2);
+    if (SDL3::Time::Ticks() < before || SDL3::Time::Counter() < counter || SDL3::Time::Frequency() == 0) { return 47; };
+    SDL3::ClearError();
+    if (SDL3::GetError()[0] != 0) { return 48; };
+    return 0;
+};
+
+dot main() -> int {
+    if (!SDL3::Init(SDL3::Init::Video() | SDL3::Init::Events())) { return 1; };
+    var window: char* = SDL3::Window::Create("SDL3 test", 32, 24, SDL3::Window::Flag::Hidden());
+    var renderer: char* = null;
+    var event: char* = null;
+    var result: int = 2;
+    if (window != null) { renderer = SDL3::Render::Create(window, false); };
+    if (renderer != null) { event = SDL3::Event::Create(); };
+    if (event != null) { result = Check(window, renderer, event); };
+    if (result != 0) { puts(SDL3::GetError()); };
+    SDL3::Event::Destroy(event);
+    SDL3::Render::Destroy(renderer);
+    SDL3::Window::Destroy(window);
+    SDL3::Quit();
+    return result;
+};
