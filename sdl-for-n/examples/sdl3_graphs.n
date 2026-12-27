@@ -1,0 +1,240 @@
+@add("demo/Common.n");
+
+namespace Charts {
+    dot Sample(samples: f64*, index: int, time: float) -> void {
+        samples[index] = time;
+        samples[512 + index] = Demo::Sin(time * 4.0);
+        samples[1024 + index] = Demo::Cos(time * 7.0) * 0.65;
+        samples[1536 + index] = Demo::Sin(time * 11.0) * 0.3 + Demo::Sin(time * 2.0) * 0.45;
+    };
+    dot Reset(samples: f64*) -> void {
+        var index: int = 0;
+        while (index < 512) {
+            Charts::Sample(samples, index, (index -> float) / 60.0);
+            index++;
+        };
+    };
+    dot Spectrum(samples: f64*, head: int, bars: f64*) -> void {
+        var bin: int = 1;
+        while (bin <= 16) {
+            var real: float = 0.0;
+            var imaginary: float = 0.0;
+            var sample: int = 0;
+            while (sample < 256) {
+                var index: int = (head + 256 + sample) % 512;
+                var signal: float = samples[512 + index] + samples[1024 + index] + samples[1536 + index];
+                var window: float = 0.5 - 0.5 * Demo::Cos(6.283185307179586 * (sample -> float) / 255.0);
+                var phase: float = 6.283185307179586 * (bin -> float) * (sample -> float) / 256.0;
+                real = real + signal * window * Demo::Cos(phase);
+                imaginary = imaginary - signal * window * Demo::Sin(phase);
+                sample++;
+            };
+            bars[bin - 1] = Demo::Sqrt(real * real + imaginary * imaginary) * 4.0 / 256.0;
+            bin++;
+        };
+    };
+    dot Check(samples: f64*, bars: f64*) -> bool {
+        SDL3::Raw::SDL_memset(samples -> char*, 0, 2048 * 8);
+        var sample: int = 0;
+        while (sample < 256) {
+            samples[512 + sample] = Demo::Sin(6.283185307179586 * 8.0 * (sample -> float) / 256.0);
+            sample++;
+        };
+        Charts::Spectrum(samples, 256, bars);
+        if (bars[7] < 0.98 || bars[7] > 1.01 || bars[0] > 0.01 || bars[15] > 0.01) { return false; };
+        Charts::Reset(samples);
+        return samples[0] == 0.0 && samples[511] > 8.51 && samples[511] < 8.52 && samples[1024] > 0.64;
+    };
+    dot Panel(renderer: char*, left: int, top: int, width: int, height: int) -> bool {
+        if (!SDL3::Render::Color(renderer, 16, 24, 39, 255)) { return false; };
+        if (!SDL3::Render::FillRect(renderer, left, top, width, height)) { return false; };
+        if (!SDL3::Render::Color(renderer, 42, 56, 77, 255)) { return false; };
+        return SDL3::Render::Rect(renderer, left, top, width, height);
+    };
+    dot Grid(renderer: char*) -> bool {
+        if (!Charts::Panel(renderer, 24, 80, 912, 280)) { return false; };
+        if (!Charts::Panel(renderer, 24, 376, 376, 240)) { return false; };
+        if (!Charts::Panel(renderer, 416, 376, 520, 240)) { return false; };
+        if (!Demo::Text(renderer, "SCROLLING SIGNALS / 60 HZ SAMPLES", 44, 94, 1, 157, 180, 205)) { return false; };
+        if (!Demo::Text(renderer, "PHASE PORTRAIT / X-Y", 44, 392, 1, 157, 180, 205)) { return false; };
+        if (!Demo::Text(renderer, "LIVE SPECTRUM / 256-SAMPLE DFT", 436, 392, 1, 157, 180, 205)) { return false; };
+        var line: int = 0;
+        while (line <= 8) {
+            if (!SDL3::Render::Color(renderer, 31, 44, 63, 255)) { return false; };
+            if (!SDL3::Render::Line(renderer, 64 + line * 106, 116, 64 + line * 106, 320)) { return false; };
+            line++;
+        };
+        line = 0;
+        while (line <= 4) {
+            if (!SDL3::Render::Line(renderer, 64, 116 + line * 51, 912, 116 + line * 51)) { return false; };
+            line++;
+        };
+        if (!SDL3::Render::Color(renderer, 70, 89, 114, 255)) { return false; };
+        if (!SDL3::Render::Line(renderer, 64, 218, 912, 218)) { return false; };
+        if (!SDL3::Render::Line(renderer, 210, 420, 210, 588)) { return false; };
+        if (!SDL3::Render::Line(renderer, 60, 504, 360, 504)) { return false; };
+        if (!Demo::Text(renderer, "+1", 40, 128, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Text(renderer, "0", 46, 214, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Text(renderer, "-1", 40, 304, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Text(renderer, "FREQUENCY / HZ", 796, 597, 1, 133, 156, 186)) { return false; };
+        return true;
+    };
+    dot Wave(renderer: char*, samples: f64*, head: int, channel: int, span: float, red: u8, green: u8, blue: u8) -> bool {
+        if (!SDL3::Render::Color(renderer, red, green, blue, 255)) { return false; };
+        var latest: int = (head + 511) % 512;
+        var minimum: float = samples[latest] - span;
+        var have_previous: bool = false;
+        var previous_x: float = 0.0;
+        var previous_y: float = 0.0;
+        var sample: int = 0;
+        while (sample < 512) {
+            var index: int = (head + sample) % 512;
+            var time: float = samples[index];
+            if (time >= minimum) {
+                var horizontal: float = 64.0 + (time - minimum) * 848.0 / span;
+                var vertical: float = 218.0 - samples[channel * 512 + index] * 86.0;
+                if (have_previous) {
+                    if (!SDL3::Render::Line(renderer, previous_x, previous_y, horizontal, vertical)) { return false; };
+                };
+                previous_x = horizontal;
+                previous_y = vertical;
+                have_previous = true;
+            };
+            sample++;
+        };
+        return true;
+    };
+    dot Phase(renderer: char*, samples: f64*, head: int) -> bool {
+        var previous_x: float = 0.0;
+        var previous_y: float = 0.0;
+        var sample: int = 0;
+        while (sample < 256) {
+            var index: int = (head + 256 + sample) % 512;
+            var horizontal: float = 210.0 + samples[512 + index] * 142.0;
+            var vertical: float = 504.0 - samples[1024 + index] * 112.0;
+            if (sample > 0) {
+                if (!SDL3::Render::Color(renderer, 35 + sample / 5, 70 + sample / 2, 110 + sample / 2, 255)) { return false; };
+                if (!SDL3::Render::Line(renderer, previous_x, previous_y, horizontal, vertical)) { return false; };
+            };
+            previous_x = horizontal;
+            previous_y = vertical;
+            sample++;
+        };
+        if (!SDL3::Render::Color(renderer, 234, 244, 255, 255)) { return false; };
+        return SDL3::Render::FillRect(renderer, previous_x - 2.0, previous_y - 2.0, 4.0, 4.0);
+    };
+    dot Bars(renderer: char*, bars: f64*) -> bool {
+        var bin: int = 0;
+        while (bin < 16) {
+            var height: float = Demo::Limit(bars[bin] * 140.0, 1.0, 160.0);
+            if (!SDL3::Render::Color(renderer, 64 + bin * 7, 199 - bin * 4, 209 + bin * 2, 255)) { return false; };
+            if (!SDL3::Render::FillRect(renderer, 446 + bin * 29, 578.0 - height, 21.0, height)) { return false; };
+            if (!SDL3::Render::Color(renderer, 198, 230, 248, 255)) { return false; };
+            if (!SDL3::Render::FillRect(renderer, 446 + bin * 29, 577.0 - height, 21.0, 2.0)) { return false; };
+            bin++;
+        };
+        if (!Demo::Text(renderer, "0", 442, 585, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Text(renderer, "1", 538, 585, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Text(renderer, "2", 662, 585, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Text(renderer, "3", 786, 585, 1, 133, 156, 186)) { return false; };
+        return true;
+    };
+    dot Cursor(renderer: char*, samples: f64*, head: int, span: float, horizontal: int, vertical: int) -> bool {
+        if (horizontal < 64 || horizontal > 912 || vertical < 116 || vertical > 320) { return true; };
+        var latest: int = (head + 511) % 512;
+        var time: float = samples[latest] - span + ((horizontal - 64) -> float) * span / 848.0;
+        var age: int = ((samples[latest] - time) * 60.0) -> int;
+        age = Demo::Clamp(age, 0, 511);
+        var index: int = (latest + 512 - age) % 512;
+        if (!SDL3::Render::Color(renderer, 167, 186, 211, 255)) { return false; };
+        if (!SDL3::Render::Line(renderer, horizontal, 116, horizontal, 320)) { return false; };
+        if (!Demo::Text(renderer, "CURSOR MS", 264, 342, 1, 133, 156, 186)) { return false; };
+        if (!Demo::Number(renderer, (samples[index] * 1000.0) -> int, 330, 342, 1, 220, 232, 249)) { return false; };
+        if (!Demo::Text(renderer, "A/1000", 408, 342, 1, 67, 214, 187)) { return false; };
+        if (!Demo::Number(renderer, (samples[512 + index] * 1000.0) -> int, 456, 342, 1, 67, 214, 187)) { return false; };
+        return true;
+    };
+};
+
+dot AnimateGraphs(renderer: char*, event: char*, samples: f64*, bars: f64*) -> int {
+    if (!Charts::Check(samples, bars)) { return 30; };
+    var head: int = 0;
+    var time: float = 512.0 / 60.0;
+    var span: float = 8.0;
+    var running: bool = true;
+    var paused: bool = false;
+    var first: bool = true;
+    var second: bool = true;
+    var third: bool = true;
+    var frame: int = 0;
+    var frame_limit: int = Demo::FrameLimit();
+    var previous: u64 = SDL3::Time::Ticks();
+    var accumulated: float = 0.0;
+    while (running) {
+        var delta: float = Demo::Delta(&previous, frame_limit);
+        while (SDL3::Event::Poll(event)) {
+            if (Demo::Closing(event)) { running = false; };
+            if (Demo::Key(event, 44)) { paused = !paused; };
+            if (Demo::Key(event, 30)) { first = !first; };
+            if (Demo::Key(event, 31)) { second = !second; };
+            if (Demo::Key(event, 32)) { third = !third; };
+            if (Demo::Key(event, 21)) { Charts::Reset(samples); head = 0; time = 512.0 / 60.0; accumulated = 0.0; };
+            if (SDL3::Event::Type(event) == SDL3::Event::Type::MouseWheel()) {
+                span = Demo::Limit(span - (SDL3::Event::Wheel::Y(event) -> float) * 0.5, 2.0, 8.0);
+            };
+        };
+        if (!paused) {
+            accumulated = accumulated + delta;
+            while (accumulated >= 1.0 / 60.0) {
+                Charts::Sample(samples, head, time);
+                head = (head + 1) % 512;
+                time = time + 1.0 / 60.0;
+                accumulated = accumulated - 1.0 / 60.0;
+            };
+        };
+        if (frame % 6 == 0) { Charts::Spectrum(samples, head, bars); };
+        if (!SDL3::Render::Color(renderer, 9, 14, 24, 255)) { return 31; };
+        if (!SDL3::Render::Clear(renderer)) { return 31; };
+        if (!Charts::Grid(renderer)) { return 31; };
+        if (first) { if (!Charts::Wave(renderer, samples, head, 1, span, 67, 214, 187)) { return 31; }; };
+        if (second) { if (!Charts::Wave(renderer, samples, head, 2, span, 255, 184, 91)) { return 31; }; };
+        if (third) { if (!Charts::Wave(renderer, samples, head, 3, span, 177, 139, 249)) { return 31; }; };
+        if (!Charts::Phase(renderer, samples, head) || !Charts::Bars(renderer, bars)) { return 31; };
+        var latest: int = (head + 511) % 512;
+        var mark: int = 0;
+        while (mark <= 4) {
+            var label: int = ((samples[latest] - span + (mark -> float) * span / 4.0) * 1000.0) -> int;
+            if (!Demo::Number(renderer, label, 64 + mark * 205, 328, 1, 133, 156, 186)) { return 31; };
+            mark++;
+        };
+        if (!Demo::Text(renderer, "TIME / MS", 64, 342, 1, 133, 156, 186)) { return 31; };
+        if (!Demo::Text(renderer, "SPAN MS", 780, 342, 1, 133, 156, 186)) { return 31; };
+        if (!Demo::Number(renderer, (span * 1000.0) -> int, 840, 342, 1, 220, 232, 249)) { return 31; };
+        var mouse_x: int = 0;
+        var mouse_y: int = 0;
+        Demo::Mouse(renderer, &mouse_x, &mouse_y);
+        if (!Charts::Cursor(renderer, samples, head, span, mouse_x, mouse_y)) { return 31; };
+        if (!Demo::Header(renderer, "N / LIVE GRAPHS", "1/2/3: TOGGLE SIGNAL   WHEEL: TIME ZOOM   SPACE: PAUSE   R: RESET   MOUSE: CROSSHAIR   ESC: EXIT")) { return 31; };
+        if (!Demo::Text(renderer, "1 SIN", 342, 17, 2, 67, 214, 187)) { return 31; };
+        if (!Demo::Text(renderer, "2 COS", 444, 17, 2, 255, 184, 91)) { return 31; };
+        if (!Demo::Text(renderer, "3 MIX", 546, 17, 2, 177, 139, 249)) { return 31; };
+        if (paused) { if (!Demo::Text(renderer, "PAUSED", 842, 20, 2, 255, 188, 88)) { return 31; }; };
+        if (!SDL3::Render::Present(renderer)) { return 32; };
+        frame++;
+        if (frame_limit > 0 && frame >= frame_limit) { running = false; };
+        SDL3::Time::Delay(8);
+    };
+    return 0;
+};
+
+dot Scene(window: char*, renderer: char*, event: char*) -> int {
+    var samples: f64* = SDL3::Memory::Allocate(2048 * 8) -> f64*;
+    var bars: f64* = SDL3::Memory::Allocate(16 * 8) -> f64*;
+    var result: int = 3;
+    if (samples != null && bars != null) { result = AnimateGraphs(renderer, event, samples, bars); };
+    SDL3::Memory::Free(bars -> char*);
+    SDL3::Memory::Free(samples -> char*);
+    return result;
+};
+
+dot main() -> int { return Demo::Run("N + SDL3 / live charts and spectrum"); };

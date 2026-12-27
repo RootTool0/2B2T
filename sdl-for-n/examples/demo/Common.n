@@ -1,0 +1,196 @@
+@add("SDL3.n");
+
+namespace Demo {
+    namespace Raw {
+        @extern("SDL3") {
+            dot SDL_sin(angle: float) -> float;
+            dot SDL_cos(angle: float) -> float;
+            dot SDL_sqrt(value: float) -> float;
+            dot SDL_getenv(name: char*) -> char*;
+            dot SDL_atoi(text: char*) -> int;
+            dot SDL_SetRenderLogicalPresentation(renderer: char*, width: int, height: int, mode: int) -> bool;
+            dot SDL_SetTextureScaleMode(texture: char*, mode: int) -> bool;
+            dot SDL_RenderCoordinatesFromWindow(renderer: char*, window_x: f32, window_y: f32, logical_x: f32*, logical_y: f32*) -> bool;
+        };
+        @extern { dot puts(text: char*) -> int; };
+    };
+
+    dot Sin(angle: float) -> float { return Demo::Raw::SDL_sin(angle); };
+    dot Cos(angle: float) -> float { return Demo::Raw::SDL_cos(angle); };
+    dot Sqrt(value: float) -> float { return Demo::Raw::SDL_sqrt(value); };
+    dot Clamp(value: int, minimum: int, maximum: int) -> int {
+        if (value < minimum) { return minimum; };
+        if (value > maximum) { return maximum; };
+        return value;
+    };
+    dot Limit(value: float, minimum: float, maximum: float) -> float {
+        if (value < minimum) { return minimum; };
+        if (value > maximum) { return maximum; };
+        return value;
+    };
+    dot RGBA(red: int, green: int, blue: int) -> u32 {
+        return (red -> u32) | ((green -> u32) << 8) | ((blue -> u32) << 16) | 4278190080;
+    };
+    dot FrameLimit() -> int {
+        var text: char* = Demo::Raw::SDL_getenv("SDLN_DEMO_FRAMES");
+        if (text == null) { return 0; };
+        return Demo::Clamp(Demo::Raw::SDL_atoi(text), 0, 1000000);
+    };
+    dot Delta(previous: u64*, frame_limit: int) -> float {
+        var now: u64 = SDL3::Time::Ticks();
+        var elapsed: u64 = now - previous[0];
+        previous[0] = now;
+        if (frame_limit > 0) { return 1.0 / 60.0; };
+        if (elapsed > 50) { elapsed = 50; };
+        return (elapsed -> float) / 1000.0;
+    };
+    dot Key(event: char*, scancode: int) -> bool {
+        return SDL3::Event::Type(event) == SDL3::Event::Type::KeyDown() &&
+            !SDL3::Event::Key::Repeat(event) && SDL3::Event::Key::Scancode(event) == scancode;
+    };
+    dot Closing(event: char*) -> bool {
+        return SDL3::Event::IsQuit(event) || Demo::Key(event, SDL3::Keyboard::Scancode::Escape());
+    };
+    dot Mouse(renderer: char*, horizontal: int*, vertical: int*) -> u32 {
+        var window_x: f32 = 0.0;
+        var window_y: f32 = 0.0;
+        var logical_x: f32 = 0.0;
+        var logical_y: f32 = 0.0;
+        var buttons: u32 = SDL3::Mouse::State(&window_x, &window_y);
+        if (!Demo::Raw::SDL_RenderCoordinatesFromWindow(renderer, window_x, window_y, &logical_x, &logical_y)) {
+            horizontal[0] = -1;
+            vertical[0] = -1;
+            return 0;
+        };
+        horizontal[0] = logical_x -> int;
+        vertical[0] = logical_y -> int;
+        return buttons;
+    };
+    dot Texture(renderer: char*, width: int, height: int) -> char* {
+        var texture: char* = SDL3::Raw::SDL_CreateTexture(renderer, SDL3::Texture::Format::RGBA32(), 1, width, height);
+        if (texture == null) { return SDL::Detail::Null(); };
+        if (!Demo::Raw::SDL_SetTextureScaleMode(texture, 0)) {
+            SDL3::Texture::Destroy(texture);
+            return SDL::Detail::Null();
+        };
+        return texture;
+    };
+    dot Upload(renderer: char*, texture: char*, pixels: u32*, width: int) -> bool {
+        if (!SDL3::Raw::SDL_UpdateTexture(texture, null, pixels -> char*, width * 4)) { return false; };
+        return SDL3::Texture::Draw(renderer, texture, 0.0, 64.0, 960.0, 576.0);
+    };
+
+    dot Glyph(character: int) -> char* {
+        if (character == 65) { return ">AAOAAA"; };
+        if (character == 66) { return "NAANAAN"; };
+        if (character == 67) { return ">A@@@A>"; };
+        if (character == 68) { return "NAAAAAN"; };
+        if (character == 69) { return "O@@N@@O"; };
+        if (character == 70) { return "O@@N@@@"; };
+        if (character == 71) { return ">A@GAA?"; };
+        if (character == 72) { return "AAAOAAA"; };
+        if (character == 73) { return ">44444>"; };
+        if (character == 74) { return "7222BB<"; };
+        if (character == 75) { return "ABDHDBA"; };
+        if (character == 76) { return "@@@@@@O"; };
+        if (character == 77) { return "AKEEAAA"; };
+        if (character == 78) { return "AIECAAA"; };
+        if (character == 79) { return ">AAAAA>"; };
+        if (character == 80) { return "NAAN@@@"; };
+        if (character == 81) { return ">AAAEB="; };
+        if (character == 82) { return "NAANDBA"; };
+        if (character == 83) { return "?@@>11N"; };
+        if (character == 84) { return "O444444"; };
+        if (character == 85) { return "AAAAAA>"; };
+        if (character == 86) { return "AAAAA:4"; };
+        if (character == 87) { return "AAAEEE:"; };
+        if (character == 88) { return "AA:4:AA"; };
+        if (character == 89) { return "AA:4444"; };
+        if (character == 90) { return "O1248@O"; };
+        if (character == 48) { return ">ACEIA>"; };
+        if (character == 49) { return "4<4444>"; };
+        if (character == 50) { return ">A1248O"; };
+        if (character == 51) { return "N11>11N"; };
+        if (character == 52) { return "26:BO22"; };
+        if (character == 53) { return "O@@N11N"; };
+        if (character == 54) { return ">@@NAA>"; };
+        if (character == 55) { return "O124888"; };
+        if (character == 56) { return ">AA>AA>"; };
+        if (character == 57) { return ">AA?11>"; };
+        if (character == 58) { return "0440440"; };
+        if (character == 46) { return "0000066"; };
+        if (character == 45) { return "000O000"; };
+        if (character == 43) { return "044O440"; };
+        if (character == 47) { return "122488@"; };
+        if (character == 61) { return "00O0O00"; };
+        if (character == 91) { return ">88888>"; };
+        if (character == 93) { return ">22222>"; };
+        return "0000000";
+    };
+    dot Text(renderer: char*, text: char*, left: int, top: int, scale: int, red: u8, green: u8, blue: u8) -> bool {
+        if (!SDL3::Render::Color(renderer, red, green, blue, 255)) { return false; };
+        var index: int = 0;
+        while (text[index] != 0) {
+            var glyph: char* = Demo::Glyph(text[index] -> int);
+            var row: int = 0;
+            while (row < 7) {
+                var mask: int = (glyph[row] -> int) - 48;
+                var column: int = 0;
+                while (column < 5) {
+                    if ((mask & (1 << (4 - column))) != 0) {
+                        if (!SDL3::Render::FillRect(renderer, left + (index * 6 + column) * scale, top + row * scale, scale, scale)) { return false; };
+                    };
+                    column++;
+                };
+                row++;
+            };
+            index++;
+        };
+        return true;
+    };
+    dot Number(renderer: char*, value: int, left: int, top: int, scale: int, red: u8, green: u8, blue: u8) -> bool {
+        var digits: char[12];
+        var cursor: int = 10;
+        var negative: bool = value < 0;
+        if (negative) { value = -value; };
+        digits[11] = 0;
+        digits[cursor] = (48 + value % 10) -> char;
+        value = value / 10;
+        while (value > 0 && cursor > 1) {
+            cursor--;
+            digits[cursor] = (48 + value % 10) -> char;
+            value = value / 10;
+        };
+        if (negative) { cursor--; digits[cursor] = 45; };
+        return Demo::Text(renderer, (&digits[cursor]) -> char*, left, top, scale, red, green, blue);
+    };
+    dot Header(renderer: char*, title: char*, controls: char*) -> bool {
+        if (!SDL3::Render::Color(renderer, 17, 23, 36, 255)) { return false; };
+        if (!SDL3::Render::FillRect(renderer, 0.0, 0.0, 960.0, 64.0)) { return false; };
+        if (!Demo::Text(renderer, title, 24, 12, 2, 224, 234, 249)) { return false; };
+        return Demo::Text(renderer, controls, 24, 42, 1, 133, 156, 186);
+    };
+    dot Run(title: char*) -> int {
+        if (!SDL3::Init(SDL3::Init::Video() | SDL3::Init::Events())) {
+            Demo::Raw::puts(SDL3::GetError());
+            return 1;
+        };
+        var window: char* = SDL3::Window::Create(title, 960, 640, SDL3::Window::Flag::Resizable());
+        var renderer: char* = null;
+        var event: char* = null;
+        var result: int = 2;
+        if (window != null) { renderer = SDL3::Render::Create(window, false); };
+        if (renderer != null) {
+            if (Demo::Raw::SDL_SetRenderLogicalPresentation(renderer, 960, 640, 2)) {
+                event = SDL3::Event::Create();
+            };
+        };
+        if (event != null) { result = Scene(window, renderer, event); };
+        if (result != 0) { Demo::Raw::puts(SDL3::GetError()); };
+        SDL3::Event::Destroy(event);
+        SDL3::Render::Destroy(renderer);
+        SDL3::Window::Destroy(window);
+        SDL3::Quit();
+        return result;
+    };
+};

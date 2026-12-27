@@ -1,0 +1,61 @@
+namespace SDL {
+    namespace Detail {
+        @extern {
+            dot memcpy(destination: char*, source: char*, size: usize) -> char*;
+        };
+
+        dot Null() -> char* {
+            var memory: char* = null;
+            return memory;
+        };
+
+        dot U8(memory: char*, offset: int) -> u8 {
+            if (memory == null) { return 0; };
+            var value: u8* = (memory + offset) -> u8*;
+            return value[0];
+        };
+
+        dot U16(memory: char*, offset: int) -> u16 {
+            if (memory == null) { return 0; };
+            var value: u16* = (memory + offset) -> u16*;
+            return value[0];
+        };
+
+        dot U32(memory: char*, offset: int) -> u32 {
+            if (memory == null) { return 0; };
+            var value: u32* = (memory + offset) -> u32*;
+            return value[0];
+        };
+
+        dot I32(memory: char*, offset: int) -> int {
+            if (memory == null) { return 0; };
+            var value: int* = (memory + offset) -> int*;
+            return value[0];
+        };
+
+        dot U64(memory: char*, offset: int) -> u64 {
+            if (memory == null) { return 0; };
+            var value: u64* = (memory + offset) -> u64*;
+            return value[0];
+        };
+
+        dot F32(memory: char*, offset: int) -> f32 {
+            if (memory == null) { return 0.0; };
+            var value: f32* = (memory + offset) -> f32*;
+            return value[0];
+        };
+
+        dot Pointer(memory: char*, offset: int) -> char* {
+            if (memory == null) { return SDL::Detail::Null(); };
+            var value: char* = null;
+            SDL::Detail::memcpy((&value) -> char*, memory + offset, sizeof(usize));
+            return value;
+        };
+
+        dot WriteU32(memory: char*, offset: int, value: u32) -> void {
+            if (memory == null) { return; };
+            var target: u32* = (memory + offset) -> u32*;
+            target[0] = value;
+        };
+    };
+};

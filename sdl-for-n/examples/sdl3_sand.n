@@ -1,0 +1,253 @@
+@add("demo/Common.n");
+
+namespace Sand {
+    dot Reset(cells: u8*, empty: bool) -> void {
+        SDL3::Raw::SDL_memset(cells -> char*, 0, 240 * 144);
+        var row: int = 0;
+        while (row < 144) {
+            cells[row * 240] = 2;
+            cells[row * 240 + 239] = 2;
+            row++;
+        };
+        var column: int = 0;
+        while (column < 240) { cells[143 * 240 + column] = 2; column++; };
+        if (empty) { return; };
+        column = 35;
+        while (column < 105) { cells[64 * 240 + column] = 2; column++; };
+        column = 145;
+        while (column < 212) { cells[88 * 240 + column] = 2; column++; };
+        row = 118;
+        while (row < 143) {
+            column = 5;
+            while (column < 84) { cells[row * 240 + column] = 3; column++; };
+            row++;
+        };
+        row = 18;
+        while (row < 30) {
+            column = 107;
+            while (column < 133) { cells[row * 240 + column] = 1; column++; };
+            row++;
+        };
+    };
+    dot Move(cells: u8*, updated: u8*, source: int, destination: int) -> void {
+        var material: u8 = cells[source];
+        cells[source] = cells[destination];
+        cells[destination] = material;
+        updated[source] = 1;
+        updated[destination] = 1;
+    };
+    dot CanFall(cells: u8*, destination: int, material: u8) -> bool {
+        return cells[destination] == 0 || (material == 1 && cells[destination] == 3);
+    };
+    dot Step(cells: u8*, updated: u8*, tick: int) -> void {
+        SDL3::Raw::SDL_memset(updated -> char*, 0, 240 * 144);
+        var row: int = 142;
+        while (row > 0) {
+            var direction: int = 1;
+            var column: int = 1;
+            if (((row + tick) & 1) != 0) { direction = -1; column = 238; };
+            while (column > 0 && column < 239) {
+                var offset: int = row * 240 + column;
+                var material: u8 = cells[offset];
+                if ((material == 1 || material == 3) && updated[offset] == 0) {
+                    var moved: bool = false;
+                    if (Sand::CanFall(cells, offset + 240, material)) {
+                        Sand::Move(cells, updated, offset, offset + 240);
+                        moved = true;
+                    };
+                    var attempt: int = 0;
+                    var side: int = direction;
+                    while (!moved && attempt < 2) {
+                        var destination: int = offset + 240 + side;
+                        if (column + side > 0 && column + side < 239 && Sand::CanFall(cells, destination, material)) {
+                            Sand::Move(cells, updated, offset, destination);
+                            moved = true;
+                        };
+                        side = -side;
+                        attempt++;
+                    };
+                    if (!moved && material == 3) {
+                        attempt = 0;
+                        side = direction;
+                        while (!moved && attempt < 2) {
+                            var destination: int = offset;
+                            var travel: int = 1;
+                            while (travel <= 3) {
+                                var target_column: int = column + travel * side;
+                                if (target_column <= 0 || target_column >= 239) { break; };
+                                var target: int = offset + travel * side;
+                                if (cells[target] != 0) { break; };
+                                destination = target;
+                                travel++;
+                            };
+                            if (destination != offset) {
+                                Sand::Move(cells, updated, offset, destination);
+                                moved = true;
+                            };
+                            side = -side;
+                            attempt++;
+                        };
+                    };
+                };
+                column += direction;
+            };
+            row--;
+        };
+    };
+    dot Paint(cells: u8*, horizontal: int, vertical: int, radius: int, material: u8) -> void {
+        var offset_y: int = -radius;
+        while (offset_y <= radius) {
+            var offset_x: int = -radius;
+            while (offset_x <= radius) {
+                var column: int = horizontal + offset_x;
+                var row: int = vertical + offset_y;
+                if (column > 0 && column < 239 && row > 0 && row < 143 && offset_x * offset_x + offset_y * offset_y <= radius * radius) {
+                    var index: int = row * 240 + column;
+                    if (material == 0 || material == 2 || cells[index] == 0) { cells[index] = material; };
+                };
+                offset_x++;
+            };
+            offset_y++;
+        };
+    };
+    dot Count(cells: u8*, material: u8) -> int {
+        var count: int = 0;
+        var index: int = 0;
+        while (index < 240 * 144) {
+            if (cells[index] == material) { count++; };
+            index++;
+        };
+        return count;
+    };
+    dot Check(cells: u8*, updated: u8*) -> bool {
+        Sand::Reset(cells, true);
+        cells[10 * 240 + 100] = 1;
+        cells[11 * 240 + 100] = 3;
+        cells[12 * 240 + 99] = 2;
+        cells[12 * 240 + 100] = 2;
+        cells[12 * 240 + 101] = 2;
+        cells[11 * 240 + 99] = 2;
+        cells[11 * 240 + 101] = 2;
+        Sand::Step(cells, updated, 0);
+        if (cells[11 * 240 + 100] != 1 || cells[10 * 240 + 100] != 3) { return false; };
+        Sand::Reset(cells, true);
+        var column: int = 90;
+        while (column < 110) {
+            cells[12 * 240 + column] = 1;
+            var row: int = 13;
+            while (row < 20) { cells[row * 240 + column] = 3; row++; };
+            column++;
+        };
+        var tick: int = 0;
+        while (tick < 80) { Sand::Step(cells, updated, tick); tick++; };
+        return Sand::Count(cells, 1) == 20 && Sand::Count(cells, 3) == 140 && cells[0] == 2 && cells[34559] == 2;
+    };
+    dot Pixels(cells: u8*, pixels: u32*) -> void {
+        var index: int = 0;
+        while (index < 240 * 144) {
+            var grain: int = (index * 73 + (index / 240) * 37) % 29;
+            var material: u8 = cells[index];
+            var color: u32 = Demo::RGBA(9, 15 + index / 2880, 25 + index / 1920);
+            if (material == 1) { color = Demo::RGBA(222 + grain, 158 + grain, 67 + grain); };
+            if (material == 2) { color = Demo::RGBA(73 + grain / 2, 88 + grain / 2, 110 + grain / 2); };
+            if (material == 3) { color = Demo::RGBA(30, 111 + grain, 205 + grain); };
+            pixels[index] = color;
+            index++;
+        };
+    };
+};
+
+dot SimulateSand(renderer: char*, event: char*, cells: u8*, updated: u8*, pixels: u32*, texture: char*) -> int {
+    if (!Sand::Check(cells, updated)) { return 20; };
+    Sand::Reset(cells, false);
+    var running: bool = true;
+    var paused: bool = false;
+    var pouring: bool = true;
+    var material: u8 = 1;
+    var radius: int = 4;
+    var tick: int = 0;
+    var frame: int = 0;
+    var frame_limit: int = Demo::FrameLimit();
+    var previous: u64 = SDL3::Time::Ticks();
+    var accumulated: float = 0.0;
+    while (running) {
+        var delta: float = Demo::Delta(&previous, frame_limit);
+        while (SDL3::Event::Poll(event)) {
+            if (Demo::Closing(event)) { running = false; };
+            if (Demo::Key(event, 30)) { material = 1; };
+            if (Demo::Key(event, 31)) { material = 3; };
+            if (Demo::Key(event, 32)) { material = 2; };
+            if (Demo::Key(event, 44)) { paused = !paused; };
+            if (Demo::Key(event, 8)) { pouring = !pouring; };
+            if (Demo::Key(event, 21)) { Sand::Reset(cells, false); tick = 0; };
+            if (Demo::Key(event, 6)) { Sand::Reset(cells, true); pouring = false; };
+            if (SDL3::Event::Type(event) == SDL3::Event::Type::MouseWheel()) {
+                radius = Demo::Clamp(radius + (SDL3::Event::Wheel::Y(event) -> int), 1, 14);
+            };
+        };
+        var mouse_x: int = 0;
+        var mouse_y: int = 0;
+        var buttons: u32 = Demo::Mouse(renderer, &mouse_x, &mouse_y);
+        if (mouse_x >= 0 && mouse_x < 960 && mouse_y >= 64 && mouse_y < 640) {
+            if ((buttons & 1) != 0) { Sand::Paint(cells, mouse_x / 4, (mouse_y - 64) / 4, radius, material); };
+            if ((buttons & 2) != 0) { Sand::Paint(cells, mouse_x / 4, (mouse_y - 64) / 4, radius, 2); };
+            if ((buttons & 4) != 0) { Sand::Paint(cells, mouse_x / 4, (mouse_y - 64) / 4, radius, 0); };
+        };
+        if (!paused) {
+            accumulated = accumulated + delta;
+            while (accumulated >= 1.0 / 60.0) {
+                if (pouring) {
+                    var source_x: int = 120 + (Demo::Sin((tick -> float) * 0.025) * 27.0) -> int;
+                    Sand::Paint(cells, source_x, 4, 2, 1);
+                };
+                Sand::Step(cells, updated, tick);
+                tick++;
+                accumulated = accumulated - 1.0 / 60.0;
+            };
+        };
+        Sand::Pixels(cells, pixels);
+        if (!Demo::Upload(renderer, texture, pixels, 240)) { return 21; };
+        if (!Demo::Header(renderer, "N / FALLING SAND", "LMB: PAINT   RMB: ERASE   MMB: STONE   WHEEL: BRUSH   SPACE: PAUSE   E: POUR   R: RESET   C: CLEAR   ESC: EXIT")) { return 22; };
+        if (!Demo::Text(renderer, "1 SAND", 300, 16, 2, 242, 186, 87)) { return 22; };
+        if (!Demo::Text(renderer, "2 WATER", 408, 16, 2, 67, 166, 242)) { return 22; };
+        if (!Demo::Text(renderer, "3 STONE", 528, 16, 2, 158, 176, 201)) { return 22; };
+        var selection_left: int = 296;
+        var selection_width: int = 80;
+        if (material == 3) { selection_left = 404; selection_width = 92; };
+        if (material == 2) { selection_left = 524; selection_width = 92; };
+        if (!SDL3::Render::Color(renderer, 230, 236, 247, 255)) { return 22; };
+        if (!SDL3::Render::Rect(renderer, selection_left, 11, selection_width, 24)) { return 22; };
+        if (!Demo::Text(renderer, "GRAINS", 708, 12, 1, 133, 156, 186)) { return 22; };
+        if (!Demo::Number(renderer, Sand::Count(cells, 1), 708, 24, 1, 242, 186, 87)) { return 22; };
+        if (paused) {
+            if (!Demo::Text(renderer, "PAUSED", 842, 20, 2, 255, 188, 88)) { return 22; };
+        };
+        if (mouse_x >= 0 && mouse_x < 960 && mouse_y >= 64 && mouse_y < 640) {
+            if (!SDL3::Render::Color(renderer, 210, 225, 245, 255)) { return 22; };
+            if (!SDL3::Render::Rect(renderer, mouse_x - radius * 4, mouse_y - radius * 4, radius * 8, radius * 8)) { return 22; };
+        };
+        if (!SDL3::Render::Present(renderer)) { return 23; };
+        frame++;
+        if (frame_limit > 0 && frame >= frame_limit) { running = false; };
+        SDL3::Time::Delay(8);
+    };
+    return 0;
+};
+
+dot Scene(window: char*, renderer: char*, event: char*) -> int {
+    var cells: u8* = SDL3::Memory::Allocate(240 * 144) -> u8*;
+    var updated: u8* = SDL3::Memory::Allocate(240 * 144) -> u8*;
+    var pixels: u32* = SDL3::Memory::Allocate(240 * 144 * 4) -> u32*;
+    var texture: char* = Demo::Texture(renderer, 240, 144);
+    var result: int = 3;
+    if (cells != null && updated != null && pixels != null && texture != null) {
+        result = SimulateSand(renderer, event, cells, updated, pixels, texture);
+    };
+    SDL3::Texture::Destroy(texture);
+    SDL3::Memory::Free(pixels -> char*);
+    SDL3::Memory::Free(updated -> char*);
+    SDL3::Memory::Free(cells -> char*);
+    return result;
+};
+
+dot main() -> int { return Demo::Run("N + SDL3 / pixel sand and water"); };
